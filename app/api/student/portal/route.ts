@@ -1,4 +1,4 @@
-import type {RowDataPacket,ResultSetHeader} from "mysql2";
+import type {RowDataPacket} from "mysql2";
 import {getCurrentUser} from "@/lib/auth";
 import {getDb} from "@/lib/db";
 import {record,records,operationsFailure} from "@/lib/operations-store";
@@ -33,8 +33,20 @@ export async function POST(request:Request){
     if(user?.role!=="student" || !user.academyId)return Response.json({error:"Inicia sesión como alumno."},{status:403});
     const {id,response}=await request.json();
     if(!["yes","no"].includes(response))return Response.json({error:"Respuesta inválida."},{status:400});
-    const [r]=await getDb().execute<ResultSetHeader>("INSERT INTO attendance (class_id,student_id,response) SELECT c.id,cs.student_id,? FROM classes c JOIN course_students cs ON cs.course_id=c.course_id WHERE c.academy_id=? AND cs.student_id=? AND c.id=? AND c.starts_at>NOW() AND c.status IN ('scheduled','accepted','rescheduled') ON DUPLICATE KEY UPDATE response=IF(attendance.response IN ('yes','no'),VALUES(response),attendance.response)",[response,user.academyId,user.id,id]);
-    if(!r.affectedRows)return Response.json({error:"Ya no puedes modificar la asistencia de esta clase."},{status:409});
-    return Response.json({ok:true});
+    const db=await getDb().getConnection();
+    try {
+      await db.beginTransaction();
+      const [allowed]=await db.execute<RowDataPacket[]>(
+        "SELECT c.id FROM classes c JOIN course_students cs ON cs.course_id=c.course_id WHERE c.academy_id=? AND cs.student_id=? AND c.id=? AND c.starts_at>NOW() AND c.status IN ('scheduled','accepted','rescheduled') FOR UPDATE",
+        [user.academyId,user.id,id]);
+      if (!allowed.length) { await db.rollback(); return Response.json({error:"La clase ya no admite respuestas."},{status:409}); }
+      const [previous]=await db.execute<RowDataPacket[]>("SELECT response FROM attendance WHERE class_id=? AND student_id=? FOR UPDATE",[id,user.id]);
+      const prior=previous[0]?.response;
+      if (prior && prior!==response && prior!=="no") {
+        await db.rollback(); return Response.json({error:"Tu asistencia ya quedó confirmada."},{status:409});
+      }
+      await db.execute("INSERT INTO attendance (class_id,student_id,response) VALUES (?,?,?) ON DUPLICATE KEY UPDATE response=VALUES(response)",[id,user.id,response]);
+      await db.commit(); return Response.json({ok:true});
+    } catch(error) { await db.rollback(); throw error; } finally { db.release(); }
   }catch(e){return operationsFailure(e);}
 }

@@ -69,3 +69,16 @@
 .course-assignments {padding:12px;border:1px solid #dce4ee;border-radius:10px}
 .course-assignments small {font-weight:400;color:#53647b}
 .course-assignments[open] .multi-select,.logo-link-option[open] label {margin-top:12px}
+
+.batch-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; padding:.85rem 1.2rem; background:var(--brand-soft,#edf3ff); }
+.batch-modal { padding:1.5rem; }
+.admin-table-wrap input[type=checkbox] { width:1.05rem; height:1.05rem; accent-color:var(--brand); }
+.ranking-admin-view .ranking-entries {background:white;border:1px solid #dae2ec;border-radius:16px;overflow:hidden}
+.ranking-admin-view .ranking-entries>summary {padding:1rem 1.25rem;background:#eef3f9;color:#193451;font-weight:750}
+.ranking-admin-view .ranking-share-card {margin:1rem;border:1px solid #dde6ef}
+.ranking-admin-view .ranking-participant-head {font-size:.75rem;color:#43546a;background:#eef3f8;padding-block:.65rem}
+.ranking-admin-view .ranking-participant-row {padding-block:.8rem}
+.ranking-admin-view .ranking-participant-row small {display:block;color:#596a7f}
+.ranking-admin-view .ranking-weight-field .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:680px){.ranking-admin-view .ranking-participant-table {overflow-x:auto}.ranking-admin-view .ranking-participant-head,.ranking-admin-view .ranking-participant-row {min-width:640px}.ranking-admin-view .ranking-share-card code{display:block;overflow-wrap:anywhere}}
+.course-slot:disabled {background:#e7eaf0;color:#798398;cursor:not-allowed;opacity:.7}

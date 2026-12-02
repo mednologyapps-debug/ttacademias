@@ -27,9 +27,14 @@ export async function GET() {
       const [rows] = await getDb().query<typeof attendance>(`SELECT cs.id AS class_id,u.id,u.full_name AS name,a.response FROM course_students es JOIN users u ON u.id=es.student_id JOIN classes cs ON cs.course_id=es.course_id LEFT JOIN attendance a ON a.class_id=cs.id AND a.student_id=u.id WHERE cs.id IN (${placeholders}) ORDER BY u.full_name`, ids);
       attendance = rows;
     }
+    const [schedule] = await getDb().execute<RowDataPacket[]>(
+      `SELECT co.name AS course,s.weekday,TIME_FORMAT(s.starts_at,'%H:%i') AS time,DATE_FORMAT(co.starts_on,'%Y-%m-%d') AS starts,DATE_FORMAT(co.ends_on,'%Y-%m-%d') AS ends
+       FROM course_teachers ct JOIN courses co ON co.id=ct.course_id JOIN course_slots s ON s.course_id=co.id
+       WHERE ct.teacher_id=? AND co.academy_id=? AND co.status='active' AND co.ends_on>=DATE(UTC_TIMESTAMP()-INTERVAL 5 HOUR)
+       ORDER BY co.starts_on,co.name,MOD(s.weekday+6,7),s.starts_at`,[user.id,user.academyId]);
     const hydrated = classes.map((item) => ({ ...item, startsAt: new Date(item.startsAt).toISOString(), students: attendance.filter((a) => a.class_id === item.id).map((a) => ({ id: a.id, name: a.name, response: a.response })) }));
     const now = Date.now();
     const isFinished = (item: typeof hydrated[number]) => new Date(item.startsAt).getTime() + 120 * 60 * 1000 < now;
-    return NextResponse.json({ classes: hydrated.filter((item) => item.status !== "completed" && !isFinished(item)), history: hydrated.filter((item) => item.status === "completed" || isFinished(item)) });
+    return NextResponse.json({ schedule, classes: hydrated.filter((item) => item.status !== "completed" && !isFinished(item)), history: hydrated.filter((item) => item.status === "completed" || isFinished(item)) });
   } catch { return NextResponse.json({ error: "No se pudo cargar la agenda del profesor." }, { status: 503 }); }
 }

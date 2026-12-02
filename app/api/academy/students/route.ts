@@ -22,7 +22,7 @@ export async function POST(request:Request){
       if ((dni || !original) && !/^\d{8}$/.test(dni)) throw new EnrollmentError("El DNI debe tener ocho dígitos.",400);
       if ((birth || !original) && !validBirthDate(birth)) throw new EnrollmentError("Revisa la fecha de nacimiento.",400);
       if ((phone || !original) && !validPhone(phone)) throw new EnrollmentError("Revisa el celular.",400);
-      if (![...enrollmentLevels, ...(original ? ["Sin asignar"] : [])].includes(level)) throw new EnrollmentError("Selecciona un nivel válido.",400);
+      if (![...enrollmentLevels, "Sin asignar"].includes(level)) throw new EnrollmentError("Selecciona un nivel válido.",400);
       if (!original && (typeof password !== "string" || password.length < 10)) throw new EnrollmentError("La contraseña inicial debe tener al menos 10 caracteres.",400);
     }
     const db=await getDb().getConnection();

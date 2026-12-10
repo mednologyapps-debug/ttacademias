@@ -7,3 +7,11 @@
 .student-rank-link{display:flex;align-items:center;gap:.7rem;text-align:left;font-size:1rem}.student-rank-link svg:last-child{margin-left:auto}.student-event{margin-top:1rem;padding-top:1rem;border-top:1px solid #dee6ee}.student-event a{background:#eef4fc;color:#17487c;text-decoration:none}
 .student-confirmed{color:#176542;background:#e7f6ee;padding:.75rem;border-radius:.55rem;font-weight:650}
 @media(min-width:760px){.student-home{grid-template-columns:repeat(2,minmax(0,1fr))}.student-next,.student-rank-link,.student-home>.standings-card,.student-home>.published-groups{grid-column:1/-1}}
+
+.student-profile { display:grid; gap:1rem; max-width:58rem; margin-inline:auto; }
+.student-profile .student-payments { list-style:none; padding:0; }
+.student-payments li { display:flex; justify-content:space-between; gap:1rem; padding:.8rem 0; }
+.student-payments li + li { border-top:1px solid #dce4ed; }
+.student-payments li div { display:grid; gap:.15rem; overflow-wrap:anywhere; }
+.student-payments li div:last-child { text-align:right; }
+.student-payments small { color:#52667a; }

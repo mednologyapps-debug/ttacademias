@@ -5,18 +5,23 @@ import type {PublicRanking} from "@/lib/public-rankings";
 type Row={name:string;points:number;events:number;diff:number};
 type Competition={id:string;title:string;groups:{number:number;players:string[]}[]};
 import {groupLabel} from "@/lib/tournament";
-export function useStandings(groups=false) {
+export function useStandings(groups=false, enabled=true) {
   const [result,setResult]=useState<{open:PublicRanking[];table:Row[];started:string[];competitions?:Competition[]}|null>(null);
   const [error,setError]=useState(false);
   useEffect(()=>{
+    if (!enabled) return;
+    let loading=false;
     const controller=new AbortController();
-    async function refresh(){try {
+    async function refresh(){
+      if (loading || controller.signal.aborted) return;
+      loading=true;
+      try {
       const res=await fetch("/api/public/standings"+(groups?"?groups=1":""),{cache:"no-store",signal:controller.signal});
       if(!res.ok)throw Error();setResult(await res.json());setError(false);
-    }catch{if(!controller.signal.aborted)setError(true);}}
+    }catch{if(!controller.signal.aborted)setError(true);}finally{loading=false;}}
     void refresh();const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},15000);window.addEventListener("focus",refresh);
     return ()=>{controller.abort();window.clearInterval(timer);window.removeEventListener("focus",refresh);};
-  },[groups]);
+  },[groups,enabled]);
   return {result,error};
 }
 export function StandingsTable({rows,error=false}:{rows?:Row[];error?:boolean}){

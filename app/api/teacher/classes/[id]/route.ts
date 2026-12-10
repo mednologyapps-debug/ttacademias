@@ -44,6 +44,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const window=classWindows(item.starts_at);
     if(action==="accept" && !window.accept) return await reject("Puedes aceptar desde 24 horas antes y hasta el inicio.");
     if(proposed) {
+      if (proposed.getTime() === new Date(item.starts_at).getTime()) return await reject("Elige un horario distinto al actual.");
       if(!window.reschedule) return await reject("Puedes reprogramar hasta 10 horas antes del inicio.");
       const [clashes]=await db.execute<RowDataPacket[]>("SELECT id FROM classes WHERE academy_id=? AND teacher_id=? AND id<>? AND status<>'cancelled' AND starts_at>DATE_SUB(?,INTERVAL 120 MINUTE) AND starts_at<DATE_ADD(?,INTERVAL 120 MINUTE) LIMIT 1",[user.academyId,user.id,id,proposed,proposed]);
       if(clashes.length) return await reject("Ese horario se cruza con otra clase.");

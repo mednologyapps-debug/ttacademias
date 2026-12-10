@@ -19,8 +19,13 @@ export default function RankingRegistration({rankingId,embedded=false}:{rankingI
   const storageKey="ranking-confirmation:"+rankingId;
   useEffect(()=>{
     if(!new URLSearchParams(location.search).has("registrada")) return;
-    const reference=sessionStorage.getItem(storageKey);
-    if(!reference)return;
+    let reference: string | null;
+    try { reference = sessionStorage.getItem(storageKey); }
+    catch { reference = null; }
+    if (!reference) {
+      setNotice("El comprobante de esta pestaña no está disponible. Consulta tu inscripción en la academia antes de repetir el pago.");
+      return;
+    }
     const controller=new AbortController();
     setChecking(true);
     fetch("/api/public/rankings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:rankingId,reference,lookup:true}),signal:controller.signal})
@@ -47,6 +52,7 @@ export default function RankingRegistration({rankingId,embedded=false}:{rankingI
     {done?<section className="tt-checkout-receipt" role="status"><CheckCircle2 size={44}/><h1>Inscripción registrada</h1><p>Tu cupo en <strong>{done.title}</strong> quedó confirmado.</p><div className="tt-total"><span>{done.demo?"Pago de prueba":"Inscripción gratuita"}</span><strong>{money(done.price)}</strong></div>{done.demo&&<small>Operación simulada. No se realizó ningún cargo.</small>}<Link href="/rankings">Ver rankings</Link></section>
     :checking?<p role="status">Consultando tu inscripción…</p>
     :!ranking?<section><h2>{error?"No se pudo cargar el ranking":result?"Inscripciones cerradas":"Cargando ranking…"}</h2>{notice&&<p role="alert">{notice}</p>}<Link href="/rankings">Ver rankings</Link></section>
+    :ranking.entries>=ranking.capacity?<section className="tt-checkout-receipt"><h1>Cupos agotados</h1><p>{ranking.title} alcanzó su capacidad.</p>{notice&&<p role="alert">{notice}</p>}<Link href="/rankings">Ver otros rankings</Link></section>
     :<section className="tt-checkout-panel"><header><h1>{ranking.title}</h1><p><CalendarDays size={16}/>{ranking.date.split("-").reverse().join("/")} · {ranking.time}</p><p><MapPin size={16}/>{ranking.venue} <Users size={16}/>{ranking.capacity-ranking.entries} cupos</p></header>
     <form onSubmit={submit}><h2>{quote?(quote.price?"Pago de inscripción":"Confirma tu inscripción"):"Inscríbete al ranking"}</h2>
     {quote?<><p>{name} · DNI {dni}</p>{quote.price>0&&quote.demo&&<fieldset><legend><CreditCard size={18}/> Tarjeta de prueba</legend><p>Simulación sin cargo. Datos de ejemplo precargados.</p>

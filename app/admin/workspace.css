@@ -82,3 +82,9 @@
 .ranking-admin-view .ranking-weight-field .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:680px){.ranking-admin-view .ranking-participant-table {overflow-x:auto}.ranking-admin-view .ranking-participant-head,.ranking-admin-view .ranking-participant-row {min-width:640px}.ranking-admin-view .ranking-share-card code{display:block;overflow-wrap:anywhere}}
 .course-slot:disabled {background:#e7eaf0;color:#798398;cursor:not-allowed;opacity:.7}
+
+.batch-roster { margin-block:1rem; }
+.batch-roster summary { font-weight:600; cursor:pointer; }
+.batch-roster ul { list-style:none; max-height:12rem; padding:0 .75rem; overflow:auto; }
+.batch-roster li { display:grid; padding:.45rem 0; border-bottom:1px solid #e2e8f0; overflow-wrap:anywhere; }
+.batch-roster small { color:#536376; }

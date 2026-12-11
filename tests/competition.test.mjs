@@ -144,3 +144,36 @@ test("Una clase reprogramada se contabiliza una sola vez en los honorarios",asyn
   const old={...lesson,id:"original",projectedId:"sql",startsAt:"2026-11-20T18:00:00-05:00"};
   assert.deepEqual(courseLessons({id:"c"},[lesson],[old]),[lesson]);
 });
+
+test("La reserva docente depende del día, las dos horas y la vigencia de ambos cursos",async()=>{
+  const {schedulesOverlap,teacherConflict}=await import("../lib/teaching-ledger.ts");
+  const base={id:"a",starts:"2026-12-01",ends:"2026-12-31",slots:["Lun · 8:00 AM"],teachers:["Ana"]};
+  const other={...base,id:"b",slots:["Lun · 9:00 AM"]};
+  assert.equal(teacherConflict([base],other,"Ana"),base);
+  assert.equal(teacherConflict([base],base,"Ana"),undefined);
+  assert.equal(teacherConflict([base],other,"Luis"),undefined);
+  assert.equal(schedulesOverlap(base,{...other,slots:["Lun · 10:00 AM"]}),false);
+  assert.equal(schedulesOverlap(base,{...other,slots:["Mar · 8:00 AM"]}),false);
+  assert.equal(schedulesOverlap(base,{...other,starts:"2026-12-29"}),false);
+  assert.equal(schedulesOverlap(base,{...other,starts:"2026-12-28"}),true);
+});
+
+test("Confirmar y reprogramar respetan las ventanas incluyendo los extremos",async()=>{
+  const {classWindows}=await import("../lib/teaching-ledger.ts");
+  const start=new Date("2026-12-07T08:00:00-05:00"),at=start.getTime(),hour=3600000;
+  assert.equal(classWindows(start,at-24*hour-1).accept,false);
+  assert.equal(classWindows(start,at-24*hour).accept,true);
+  assert.equal(classWindows(start,at).accept,false);
+  assert.equal(classWindows(start,at-10*hour).reschedule,true);
+  assert.equal(classWindows(start,at-10*hour+1).reschedule,false);
+});
+
+test("Un pago de prueba habilita el cupo sin crear un ingreso real",()=>{
+  const draft={...event(1),time:"6:00 PM",studentPrice:40,participants:[]};
+  const state=transition(null,{kind:"save",event:draft});
+  const player={id:"student",name:"Alumno",kind:"Alumno",weight:5,paid:true,checkout:{mode:"demo",reference:"demo-operation",cents:4000}};
+  const saved=transition(state,{kind:"save",event:{...draft,participants:[player]}});
+  assert.equal(saved.event.participants[0].paid,true);
+  assert.equal(saved.event.participants[0].receipt,undefined);
+  assert.deepEqual(saved.event.participants[0].checkout,player.checkout);
+});

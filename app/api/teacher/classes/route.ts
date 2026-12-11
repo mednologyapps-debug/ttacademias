@@ -18,8 +18,17 @@ export async function GET() {
       return NextResponse.json({ classes: sample.filter((item) => item.status !== "completed"), history: sample.filter((item) => item.status === "completed") });
     }
     if (!user.academyId) return NextResponse.json({ error: "No autorizado." }, { status: 403 });
-    const [classes] = await getDb().query<({ id: string; title: string; startsAt: string; status: string; courseName: string } & RowDataPacket)[]>(
-      "SELECT c.id,c.title,c.starts_at AS startsAt,c.status,co.name AS courseName FROM classes c JOIN courses co ON co.id=c.course_id WHERE c.academy_id=? AND c.teacher_id=? AND c.status<>'cancelled' AND c.starts_at>=DATE_SUB(NOW(),INTERVAL 365 DAY) ORDER BY c.starts_at LIMIT 300", [user.academyId, user.id]);
+    const db = getDb();
+    const base = `SELECT c.id,c.title,c.starts_at AS startsAt,c.status,co.name AS courseName
+      FROM classes c JOIN courses co ON co.id=c.course_id
+      WHERE c.academy_id=? AND c.teacher_id=? AND c.status<>'cancelled'`;
+    const cutoff = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const params = [user.academyId, user.id, cutoff];
+    const [[upcoming], [history]] = await Promise.all([
+      db.execute<RowDataPacket[]>(base + " AND c.status<>'completed' AND c.starts_at>? ORDER BY c.starts_at,c.id LIMIT 300", params),
+      db.execute<RowDataPacket[]>(base + " AND (c.starts_at<=? OR c.status='completed') AND c.starts_at>=DATE_SUB(NOW(),INTERVAL 365 DAY) ORDER BY c.starts_at DESC,c.id LIMIT 300", params),
+    ]);
+    const classes = [...upcoming, ...history];
     const ids = classes.map((item) => item.id);
     let attendance: Array<{ class_id: string; id: string; name: string; response: string | null } & RowDataPacket> = [];
     if (ids.length) {
@@ -27,9 +36,20 @@ export async function GET() {
       const [rows] = await getDb().query<typeof attendance>(`SELECT cs.id AS class_id,u.id,u.full_name AS name,a.response FROM course_students es JOIN users u ON u.id=es.student_id JOIN classes cs ON cs.course_id=es.course_id LEFT JOIN attendance a ON a.class_id=cs.id AND a.student_id=u.id WHERE cs.id IN (${placeholders}) ORDER BY u.full_name`, ids);
       attendance = rows;
     }
-    const hydrated = classes.map((item) => ({ ...item, startsAt: new Date(item.startsAt).toISOString(), students: attendance.filter((a) => a.class_id === item.id).map((a) => ({ id: a.id, name: a.name, response: a.response })) }));
-    const now = Date.now();
-    const isFinished = (item: typeof hydrated[number]) => new Date(item.startsAt).getTime() + 120 * 60 * 1000 < now;
-    return NextResponse.json({ classes: hydrated.filter((item) => item.status !== "completed" && !isFinished(item)), history: hydrated.filter((item) => item.status === "completed" || isFinished(item)) });
+    const [schedule] = await getDb().execute<RowDataPacket[]>(
+      `SELECT co.name AS course,s.weekday,TIME_FORMAT(s.starts_at,'%H:%i') AS time,DATE_FORMAT(co.starts_on,'%Y-%m-%d') AS starts,DATE_FORMAT(co.ends_on,'%Y-%m-%d') AS ends
+       FROM course_teachers ct JOIN courses co ON co.id=ct.course_id JOIN course_slots s ON s.course_id=co.id
+       WHERE ct.teacher_id=? AND co.academy_id=? AND co.status='active' AND co.ends_on>=DATE(UTC_TIMESTAMP()-INTERVAL 5 HOUR)
+       ORDER BY co.starts_on,co.name,MOD(s.weekday+6,7),s.starts_at`,[user.id,user.academyId]);
+    const roster = new Map<string, {id:string; name:string; response:string|null}[]>();
+    for (const row of attendance) {
+      const students = roster.get(row.class_id) ?? [];
+      students.push({id:row.id, name:row.name, response:row.response});
+      roster.set(row.class_id, students);
+    }
+    const hydrate = (item: RowDataPacket) => ({
+      ...item, startsAt:new Date(item.startsAt).toISOString(), students:roster.get(item.id) ?? [],
+    });
+    return NextResponse.json({schedule, classes:upcoming.map(hydrate), history:history.map(hydrate)});
   } catch { return NextResponse.json({ error: "No se pudo cargar la agenda del profesor." }, { status: 503 }); }
 }

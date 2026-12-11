@@ -29,6 +29,6 @@ export async function POST(request: NextRequest) {
       await connection.execute("INSERT INTO users (id,academy_id,email,password_hash,full_name,role) VALUES (?,?,?,?,?,'academy_admin')", [adminId,id,adminEmail,await bcrypt.hash(adminPassword,12),adminName]);
       await connection.commit();
     } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
-    return NextResponse.json({ academy: { id,name,slug,logoUrl:logo,primaryColor:color,status:"active",students:0,staff:0 } }, { status: 201 });
+    return NextResponse.json({ academy: { id,name,slug,logoUrl:logo,primaryColor:color,status:"active",students:0,staff:1 } }, { status: 201 });
   } catch (error) { return NextResponse.json({ error: (error as { code?: string }).code === "ER_DUP_ENTRY" ? "Ese subdominio ya está en uso." : "No se pudo crear la academia." }, { status: 400 }); }
 }

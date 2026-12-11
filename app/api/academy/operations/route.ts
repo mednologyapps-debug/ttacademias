@@ -45,6 +45,17 @@ export async function POST(request:Request) {
       if((existing?.revision||0)!==revision) throw new EnrollmentError("El ranking cambió. Revisa los resultados actualizados.",409);
       try {
         if((action.kind==="save" || action.kind==="confirm") && key!=="event:"+action.event.id) throw Error("Identificador incorrecto.");
+        if(action.kind==="save"){
+          const prior=(existing?.value as Tournament|undefined)?.event.participants || [];
+          for(const player of action.event.participants){
+            const original=prior.find(p=>p.id===player.id);
+            if(original?.checkout || player.checkout) {
+              if (!original?.checkout || !player.paid || player.dni!==original.dni) throw Error("La inscripción web se confirma desde la pasarela.");
+              player.checkout=original.checkout;
+              player.receipt=original.receipt;
+            }
+          }
+        }
         next=transition(existing?.value as Tournament || null,action);
       } catch(e){throw new EnrollmentError(e instanceof Error?e.message:"Resultado inválido.",400);}
     }

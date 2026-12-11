@@ -28,7 +28,7 @@ export async function GET() {
     for(const [key,row] of Object.entries(events)){
       if(!key.startsWith("event:"))continue;
       const {event}=row.value as Tournament;
-      for(const p of event.participants)if(p.paid && p.receipt?.cents)feed.income.push({
+      for(const p of event.participants)if(!p.checkout && p.paid && p.receipt?.cents)feed.income.push({
         id:event.id+"-"+p.id,student:p.name,cents:p.receipt.cents,date:p.receipt.date,courseId:null,source:"Manual",concept:event.title
       });
     }

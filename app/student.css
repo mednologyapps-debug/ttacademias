@@ -1,4 +1,4 @@
-.student-home{display:grid;gap:1rem;max-width:58rem;margin:auto}
+.student-home{display:grid;gap:1.3rem;width:100%;min-width:0}
 .student-next,.student-block,.student-rank-link{padding:clamp(1rem,3vw,1.6rem);border-radius:16px;border:1px solid #dae3ed;background:white;color:#192b43}
 .student-next{background:#183958;color:white;border:0}.student-next h2{font-size:clamp(1.25rem,3vw,1.9rem);margin:.75rem 0}.student-next p{color:#e5eef7}
 .student-label,.student-block h2,.student-confirmed{display:flex;align-items:center;gap:.55rem}.student-label{color:#dfebfc;font-size:.9rem}
@@ -6,12 +6,39 @@
 .student-block h2{margin:0;font-size:1.12rem}.student-block p,.student-block li{font-size:.95rem;line-height:1.55}.student-block ul{padding-left:1.2rem;margin-bottom:0}
 .student-rank-link{display:flex;align-items:center;gap:.7rem;text-align:left;font-size:1rem}.student-rank-link svg:last-child{margin-left:auto}.student-event{margin-top:1rem;padding-top:1rem;border-top:1px solid #dee6ee}.student-event a{background:#eef4fc;color:#17487c;text-decoration:none}
 .student-confirmed{color:#176542;background:#e7f6ee;padding:.75rem;border-radius:.55rem;font-weight:650}
-@media(min-width:760px){.student-home{grid-template-columns:repeat(2,minmax(0,1fr))}.student-next,.student-rank-link,.student-home>.standings-card,.student-home>.published-groups{grid-column:1/-1}}
+@media(min-width:760px){.student-home{grid-template-columns:repeat(2,minmax(0,1fr))}.student-next,.student-home>.standings-card,.student-home>.published-groups{grid-column:1/-1}}
 
-.student-profile { display:grid; gap:1rem; max-width:58rem; margin-inline:auto; }
+.student-profile { display:grid; gap:1rem; width:100%; min-width:0; }
 .student-profile .student-payments { list-style:none; padding:0; }
 .student-payments li { display:flex; justify-content:space-between; gap:1rem; padding:.8rem 0; }
 .student-payments li + li { border-top:1px solid #dce4ed; }
 .student-payments li div { display:grid; gap:.15rem; overflow-wrap:anywhere; }
 .student-payments li div:last-child { text-align:right; }
 .student-payments small { color:#52667a; }
+
+.student-home > *, .student-profile > * { min-width: 0; overflow-wrap: anywhere; }
+.student-next {
+  padding: clamp(22px, 3vw, 42px);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 1px #ffffff61, 0 3px 0 #152d54, 0 16px 28px -12px #112b6350;
+  background:
+    radial-gradient(circle at 88% 135%, transparent 11rem, #ffffff24 11.1rem, #ffffff07 11.3rem, transparent 17rem),
+    radial-gradient(circle at 100% 0, #ffffff14 12rem, #ffffff47 12.1rem, transparent 12.2rem),
+    linear-gradient(112deg,#112945, color-mix(in srgb, var(--action, var(--accent)) 80%, #112945));
+}
+.student-next button, .student-rank-link, .student-event a { cursor: pointer; min-height: 44px; }
+.student-next button { border-radius: 12px; box-shadow: 0 2px 0 #bdcfe9, 0 6px 16px #001b4740; }
+.student-block h2 svg, .student-rank-link svg { flex: none; color: var(--accent); }
+.student-rank-link svg:first-child {
+  padding: 10px; width: 44px; height: 44px; border-radius: 14px;
+  color: #a05b00; background: #fff1d9; box-shadow: 0 2px 0 #f4dfba;
+}
+.student-home .student-rank-link { transition: transform .2s, box-shadow .2s; }
+@media (hover:hover) {
+  .member-layout .member-main .student-rank-link:hover { transform: translateY(-3px); box-shadow: var(--lift); }
+}
+@media (min-width: 760px) {
+  .student-home > article:last-child:nth-child(even) { grid-column: 1/-1; }
+  .student-profile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-profile .student-block:last-child { grid-column: 1/-1; }
+}

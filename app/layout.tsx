@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
+import "./workspace-surfaces.css";
 import { getAcademySlug } from "@/lib/tenant";
 import { getDb } from "@/lib/db";
 import type { RowDataPacket } from "mysql2";

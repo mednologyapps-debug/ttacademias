@@ -1,0 +1,31 @@
+name: Validar pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Ejecutar pruebas
+        run: node --test tests/*.test.mjs
+      - name: Compilar la aplicación
+        run: npm run build
+      - name: Auditar dependencias de producción
+        run: npm audit --omit=dev

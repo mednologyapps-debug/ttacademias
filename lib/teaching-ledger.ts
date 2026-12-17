@@ -1,6 +1,6 @@
 import type {Contract,Course} from "./course-finance";
 
-export type Lesson={id:string;projectedId?:string;courseId:string;title:string;startsAt:string;teacher?:string;status?:string};
+export type Lesson={id:string;projectedId?:string;courseId:string;title:string;startsAt:string;teacher?:string|null;status?:string};
 export type AttendanceMark={lessonId:string;courseId:string;teacher:string;state:"taught"|"missed"|"pending";startsAt:string};
 export type Income={id:string;courseId:string|null;student:string;concept:string;cents:number;date:string;source:string;reference?:string|null};
 export type LedgerFeed={lessons:Lesson[];income:Income[]};
@@ -41,7 +41,7 @@ export function courseLessons(course:Course, official:Lesson[], named:Lesson[]) 
   return [...byTime.values()].filter(s=>s.status!=="cancelled").sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));
 }
 export function teacherPay(course:Course,name:string,contract:Contract|undefined,lessons:Lesson[],marks:AttendanceMark[],now=Date.now()) {
-  const assigned=lessons.filter(s=>!s.teacher || s.teacher===name || contract?.role==="De apoyo");
+  const assigned=lessons.filter(s=>s.teacher!==null && (!s.teacher || s.teacher===name || contract?.role==="De apoyo"));
   const amount=contract?.cents||0;
   const entries=assigned.map((s,i)=>{
     const mark=marks.find(m=>m.teacher===name && m.courseId===course.id && m.lessonId===s.id);

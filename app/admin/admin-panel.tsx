@@ -32,13 +32,13 @@ type Ranking = { id: string; title: string; date: string; time: string; venue: s
 const nav: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
   { label: "Resumen", icon: LayoutDashboard, group: "GESTIÓN" },
   { label: "Alumnos", icon: Users, group: "GESTIÓN" },
-  { label: "Control de acceso", icon: ScanLine, group: "GESTIÓN" },
   { label: "Profesores", icon: GraduationCap, group: "GESTIÓN" },
   { label: "Cursos", icon: CalendarDays, group: "ACADEMIA" },
   { label: "Clases", icon: ClipboardList, group: "ACADEMIA" },
   { label: "Rankings", icon: Trophy, group: "ACADEMIA" },
   { label: "Pagos", icon: CreditCard, group: "ADMINISTRACIÓN" },
   { label: "Avisos", icon: MessageSquareText, group: "ADMINISTRACIÓN" },
+  { label: "Control de acceso", icon: ScanLine, group: "ADMINISTRACIÓN" },
   { label: "Mi academia", icon: Settings, group: "ADMINISTRACIÓN" },
 ];
 const initialRows: Record<Exclude<Section, "Resumen" | "Mi academia" | "Control de acceso">, string[][]> = {
@@ -62,7 +62,7 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
   const savedLessons=(finance.lessons||[]).filter(s=>s.status!=="cancelled");
   const classRows=[...savedLessons.map(s=>{
     const course=courses.find(c=>c.id===s.courseId);
-    return [s.title,course?.name||"",new Date(s.startsAt).toLocaleString("es-PE",{timeZone:"America/Lima",dateStyle:"medium",timeStyle:"short"}),s.teacher||"",String(course?.students.length||0)+" alumnos"];
+    return [s.title,course?.name||"",new Date(s.startsAt).toLocaleString("es-PE",{timeZone:"America/Lima",dateStyle:"medium",timeStyle:"short"}),s.teacher||"Por asignar",String(course?.students.length||0)+" alumnos"];
   }),...rows.Clases];
   function applyFinance(data:Finance) {
     setCourses(data.courses);
@@ -102,7 +102,7 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState(false);
   const [editRecord, setEditRecord] = useState<{ section: Section; index: number; values: string[] } | null>(null);
-  const [deleteRecord, setDeleteRecord] = useState<{ section: Section; index: number; name: string } | null>(null);
+  const [deleteRecord, setDeleteRecord] = useState<{ section: Section; index: number; name: string; email?: string } | null>(null);
   const [studentDetails, setStudentDetails] = useState<string[] | null>(null);
   const [courseStudentsView, setCourseStudentsView] = useState<Course | null>(null);
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
@@ -203,16 +203,23 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
       const students = [...new Set([...course.students, ...selectedStudents.map(row => row[0])])];
       if (!await persist("finance", {value: {...finance, courses: courses.map(c => c.id === course.id ? {...c, students} : c)}})) return;
     } else if (bulkAction === "remove") {
-      setSaving(true);
-      try {
-        const res = await fetch("/api/academy/students/bulk", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({emails:selectedStudents.map(row => row[4])})});
-        if (!res.ok) throw Error((await res.json()).error);
-        await refreshOps();
-      } catch (error) { notify(error instanceof Error ? error.message : "No se pudo eliminar la selección."); return; }
-      finally { setSaving(false); }
+      if (!await deleteAccounts("/api/academy/students/bulk", "POST", {emails:selectedStudents.map(row => row[4])})) return;
     }
-    notify(bulkAction === "enroll" ? "Matrícula guardada para la selección." : "Alumnos eliminados de la lista activa.");
+    notify(bulkAction === "enroll" ? "Matrícula guardada para la selección." : "Cuentas de alumnos eliminadas.");
     setBulkAction(null); setSelectedEmails([]);
+  }
+  async function deleteAccounts(url: string, method: "POST" | "DELETE", body: object) {
+    if (saving) return false;
+    setSaving(true);
+    try {
+      const response = await fetch(url, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      if (!response.ok) throw Error((await response.json()).error);
+      await refreshOps();
+      return true;
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo eliminar la cuenta.");
+      return false;
+    } finally { setSaving(false); }
   }
   const toastTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
@@ -241,11 +248,11 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
     document.body.style.setProperty("--brand-border", `color-mix(in srgb, ${brandColor} 18%, #fff)`);
     notify("Identidad guardada para el portal de la academia");
   }
-  async function saveStudent(row:string[],original?:string,remove=false){
+  async function saveStudent(row:string[],original?:string){
     if (saving) return false;
     setSaving(true);
     try {
-      const res=await fetch("/api/academy/students",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({row,original,remove,password:memberPassword})});
+      const res=await fetch("/api/academy/students",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({row,original,password:memberPassword})});
       if(!res.ok)throw Error((await res.json()).error);
       await refreshOps();return true;
     }catch(e){notify(e instanceof Error?e.message:"No se pudo guardar el alumno.");return false;}finally{setSaving(false);}
@@ -377,17 +384,32 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
       }
       index-=savedLessons.length;
     }
-    if(target==="Alumnos" || target==="Avisos"){
-      const ok=target==="Alumnos"?await saveStudent(rows.Alumnos[index],rows.Alumnos[index][4],true):await persist("announcements",{value:rows.Avisos.filter((_,i)=>i!==index)});
-      if(ok)setDeleteRecord(null);return;
-    }
-    if(target==="Cursos" || target==="Profesores") {
-      const id=courses[index]?.id, teacher=rows.Profesores[index]?.[0];
-      if(target==="Cursos" && (finance.receipts.some(r=>r.courseId===id)||finance.contracts.some(f=>f.courseId===id)||finance.lessons?.some(l=>l.courseId===id)||finance.attendance?.some(m=>m.courseId===id)) || target==="Profesores" && (finance.contracts.some(f=>f.teacher===teacher)||finance.lessons?.some(l=>l.teacher===teacher)||finance.attendance?.some(m=>m.teacher===teacher))){
-        notify("El registro tiene clases, cobros u honorarios asociados.");return;
+    if (target === "Alumnos" || target === "Profesores") {
+      const {email} = deleteRecord;
+      if (!email) return;
+      const ok = target === "Alumnos"
+        ? await deleteAccounts("/api/academy/students/bulk", "POST", {emails:[email]})
+        : await deleteAccounts("/api/academy/teachers", "DELETE", {email});
+      if (ok) {
+        setDeleteRecord(null);
+        setSelectedEmails(current => current.filter(selected => selected !== email));
+        notify("Cuenta eliminada. Su correo puede volver a usarse.");
       }
-      const next=target==="Cursos"?{...finance,courses:courses.filter(c=>c.id!==id)}:{...finance,teachers:rows.Profesores.filter(t=>t[0]!==teacher),courses:courses.map(c=>({...c,teachers:c.teachers.filter(n=>n!==teacher)}))};
-      if(await persist("finance",{value:next}))setDeleteRecord(null);return;
+      return;
+    }
+    if (target === "Avisos") {
+      if (await persist("announcements", {value:rows.Avisos.filter((_,i) => i !== index)})) setDeleteRecord(null);
+      return;
+    }
+    if (target === "Cursos") {
+      const id = courses[index]?.id;
+      if (finance.receipts.some(r => r.courseId === id) || finance.contracts.some(f => f.courseId === id) ||
+          finance.lessons?.some(l => l.courseId === id) || finance.attendance?.some(m => m.courseId === id)) {
+        notify("El registro tiene clases, cobros u honorarios asociados.");
+        return;
+      }
+      if (await persist("finance", {value:{...finance,courses:courses.filter(c => c.id !== id)}})) setDeleteRecord(null);
+      return;
     }
     if(target==="Rankings"){
       const event=rankingList[index];
@@ -405,7 +427,7 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
       const lesson=savedLessons[index];
       if(lesson){
         if(!values[0].trim()){notify("Ingresa el nombre de la clase.");return;}
-        if(await persist("finance",{value:{...finance,lessons:finance.lessons?.map(s=>s===lesson?{...s,title:values[0].trim()}:s)}}))setEditRecord(null);
+        if(await persist("finance",{value:{...finance,lessons:finance.lessons?.map(s=>s===lesson?{...s,title:values[0].trim(),teacher:values[3] && values[3]!=="Por asignar" ? values[3] : null}:s)}}))setEditRecord(null);
         return;
       }
       index-=savedLessons.length;
@@ -550,7 +572,7 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
           <div className="admin-table-wrap"><table><thead><tr>{section==="Alumnos" && <th><input type="checkbox" aria-label="Seleccionar todos los alumnos visibles" checked={allVisible} disabled={!filteredRows.length} ref={input => { if (input) input.indeterminate = !allVisible && filteredRows.some(row => selectedEmails.includes(row[4])); }} onChange={selectVisible}/></th>}{(section === "Alumnos" ? ["ALUMNO", "EDAD", "NIVEL", "CORREO", "CELULAR", "MATRÍCULA"] : section === "Profesores" ? ["PROFESOR", "FECHA NACIMIENTO", "CURSOS ASIGNADOS", "CORREO", "CELULAR", "HORARIO ASIGNADO"] : section === "Cursos" ? ["CURSO", "NIVEL · HORARIO", "ALUMNOS MATRICULADOS", "PROFESORES", "VIGENCIA", "COSTO TOTAL"] : section === "Clases" ? ["CLASE / SESIÓN", "CURSO", "FECHA Y HORA", "PROFESOR", "ALUMNOS"] : section === "Rankings" ? ["RANKING", "FECHA", "CUPOS", "ESTADO"] : ["AVISO", "MENSAJE", "DESTINATARIOS", "ESTADO"]).map((head) => <th scope="col" key={head}>{head.charAt(0) + head.slice(1).toLocaleLowerCase("es-PE")}</th>)}<th /></tr></thead><tbody>{filteredRows.map((row, index) => {
             const sourceIndex = (section==="Rankings"?rankingRows:section==="Clases"?classRows:rows[section as keyof typeof rows] as string[][]).indexOf(row);
             const cells = section === "Alumnos" ? [row[0], String(calculateAge(row[2])), row[3], row[4], row[5], row[6]] : section === "Profesores" ? [row[0], row[1], courses.filter(c => c.teachers.includes(row[0])).map(c => c.name).join(" · ") || "Sin cursos", row[3], row[4], [...new Set(courses.filter(c=>c.teachers.includes(row[0])).flatMap(c=>c.slots))].join(" · ") || "Sin horario asignado"] : section === "Cursos" ? [row[0], `${row[1]} · ${row[6]}`, row[2], row[3], row[4], row[5]] : row;
-            return <tr key={`${row[0]}-${index}`} className={section === "Cursos" ? "course-list-row" : ""}>{section==="Alumnos" && <td><input type="checkbox" aria-label={"Seleccionar a "+row[0]} checked={selectedEmails.includes(row[4])} onChange={e=>setSelectedEmails(current=>e.target.checked?[...current,row[4]]:current.filter(email=>email!==row[4]))}/></td>}{cells.map((cell, cellIndex) => <td key={cellIndex}>{cellIndex === 0 && section === "Cursos" ? <button className="course-title-link" onClick={() => setCourseStudentsView(courses[sourceIndex] || null)}>{cell}<ChevronRight size={14}/></button> : cellIndex===0 && section==="Rankings"?<button className="course-title-link" onClick={()=>setActiveRankingId(rankingList[sourceIndex].id)}>{cell}</button>:cellIndex === 0 ? <strong>{cell}</strong> : section === "Alumnos" && cellIndex === 5 ? <button className="enrollment-view-button" onClick={() => setStudentDetails(row)}>Ver matrícula <ChevronRight size={13}/></button> : section === "Cursos" && cellIndex === 2 ? <button className="course-participants-button" onClick={() => setCourseStudentsView(courses[sourceIndex] || null)}>{cell} <ChevronRight size={13}/></button> : section === "Alumnos" && cellIndex === 1 ? <span className="age-value">{cell==="—" ? cell : cell+" años"}</span> : cellIndex === row.length - 1 && !["Alumnos", "Profesores", "Cursos", "Clases"].includes(section) ? <span className={`table-status ${cell.toLowerCase().includes("pendiente") || cell.toLowerCase().includes("renovar") ? "warning" : ""}`}><i />{cell}</span> : cell}</td>)}<td><div className="admin-row-actions">{section === "Cursos" && <button className="row-action" title="Ver o editar horario" aria-label={`Horario de ${row[0]}`} onClick={() => openCourseSchedule(courses[sourceIndex] || null)}><CalendarClock size={15} /></button>}{section === "Rankings" && <button className="row-action manage" title="Gestionar ranking" aria-label={`Gestionar ${row[0]}`} onClick={() => setActiveRankingId(rankingList[sourceIndex]?.id || null)}><Users size={15} /></button>}<button disabled={section==="Rankings" && (ops["event:"+rankingList[sourceIndex]?.id]?.value as Tournament)?.phase!=="open"} className="row-action" title="Editar" aria-label={`Editar ${row[0]}`} onClick={() => openEditRecord(section, row)}><Pencil size={14} /></button><button disabled={section==="Rankings" && (ops["event:"+rankingList[sourceIndex]?.id]?.value as Tournament)?.phase!=="open"} className="row-action delete" title="Eliminar" aria-label={`Eliminar ${row[0]}`} onClick={() => setDeleteRecord({ section, index: sourceIndex, name: row[0] })}><Trash2 size={14} /></button></div></td></tr>;
+            return <tr key={`${row[0]}-${index}`} className={section === "Cursos" ? "course-list-row" : ""}>{section==="Alumnos" && <td><input type="checkbox" aria-label={"Seleccionar a "+row[0]} checked={selectedEmails.includes(row[4])} onChange={e=>setSelectedEmails(current=>e.target.checked?[...current,row[4]]:current.filter(email=>email!==row[4]))}/></td>}{cells.map((cell, cellIndex) => <td key={cellIndex}>{cellIndex === 0 && section === "Cursos" ? <button className="course-title-link" onClick={() => setCourseStudentsView(courses[sourceIndex] || null)}>{cell}<ChevronRight size={14}/></button> : cellIndex===0 && section==="Rankings"?<button className="course-title-link" onClick={()=>setActiveRankingId(rankingList[sourceIndex].id)}>{cell}</button>:cellIndex === 0 ? <strong>{cell}</strong> : section === "Alumnos" && cellIndex === 5 ? <button className="enrollment-view-button" onClick={() => setStudentDetails(row)}>Ver matrícula <ChevronRight size={13}/></button> : section === "Cursos" && cellIndex === 2 ? <button className="course-participants-button" onClick={() => setCourseStudentsView(courses[sourceIndex] || null)}>{cell} <ChevronRight size={13}/></button> : section === "Alumnos" && cellIndex === 1 ? <span className="age-value">{cell==="—" ? cell : cell+" años"}</span> : cellIndex === row.length - 1 && !["Alumnos", "Profesores", "Cursos", "Clases"].includes(section) ? <span className={`table-status ${cell.toLowerCase().includes("pendiente") || cell.toLowerCase().includes("renovar") ? "warning" : ""}`}><i />{cell}</span> : cell}</td>)}<td><div className="admin-row-actions">{section === "Cursos" && <button className="row-action" title="Ver o editar horario" aria-label={`Horario de ${row[0]}`} onClick={() => openCourseSchedule(courses[sourceIndex] || null)}><CalendarClock size={15} /></button>}{section === "Rankings" && <button className="row-action manage" title="Gestionar ranking" aria-label={`Gestionar ${row[0]}`} onClick={() => setActiveRankingId(rankingList[sourceIndex]?.id || null)}><Users size={15} /></button>}<button disabled={section==="Rankings" && (ops["event:"+rankingList[sourceIndex]?.id]?.value as Tournament)?.phase!=="open"} className="row-action" title="Editar" aria-label={`Editar ${row[0]}`} onClick={() => openEditRecord(section, row)}><Pencil size={14} /></button><button disabled={section==="Rankings" && (ops["event:"+rankingList[sourceIndex]?.id]?.value as Tournament)?.phase!=="open"} className="row-action delete" title="Eliminar" aria-label={`Eliminar ${row[0]}`} onClick={() => setDeleteRecord({ section, index: sourceIndex, name: row[0], email: section === "Alumnos" ? row[4] : section === "Profesores" ? row[3] : undefined })}><Trash2 size={14} /></button></div></td></tr>;
           })}</tbody></table>{filteredRows.length === 0 && <div className="admin-empty-state">{search.trim() ? "Sin resultados para esta búsqueda." : "Aún no hay registros en esta sección."}{search.trim() && <button className="admin-plain-link" onClick={()=>setSearch("")}>Limpiar búsqueda</button>}</div>}</div></div>
         </>}
       </div>
@@ -558,7 +580,7 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
     {bulkAction && <Modal className="admin-form-modal" label="Gestionar alumnos seleccionados" notice={toast} onDismiss={()=>{if(!saving)setBulkAction(null)}}>
       <div className="batch-modal"><h2>{bulkAction==="enroll"?"Matricular a un curso":"Eliminar alumnos"}</h2><details className="batch-roster"><summary>Ver los alumnos seleccionados ({selectedStudents.length})</summary>
         <ul>{selectedStudents.map(row=><li key={row[4]}><strong>{row[0]}</strong><small>{row[4]}</small></li>)}</ul></details>
-      {bulkAction==="enroll"?<label className="admin-form-label">Curso<select value={bulkCourse} onChange={e=>setBulkCourse(e.target.value)}><option value="">Selecciona un curso</option>{courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>:<p>Se retirarán de sus cursos y se desactivará su acceso. Su historial de pagos se conserva.</p>}
+      {bulkAction==="enroll"?<label className="admin-form-label">Curso<select value={bulkCourse} onChange={e=>setBulkCourse(e.target.value)}><option value="">Selecciona un curso</option>{courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>:<p>Las cuentas se eliminarán definitivamente y se retirarán de sus cursos. Los correos quedarán disponibles y los cobros quedarán en el historial.</p>}
       <div className="admin-modal-actions"><button className="admin-secondary-button" disabled={saving} onClick={()=>setBulkAction(null)}>Cancelar</button><button className="admin-primary-button" disabled={saving || (bulkAction==="enroll"&&!bulkCourse)} onClick={applySelection}>{saving?"Guardando…":bulkAction==="enroll"?"Matricular selección":"Eliminar selección"}</button></div></div></Modal>}
     {dialog && !scheduleEditor && <Modal className={`admin-form-modal ${section === "Profesores" ? "teacher-modal" : section === "Cursos" ? "course-modal" : section === "Clases" ? "class-modal" : ""}`} labelledBy="admin-create-title" notice={toast} onDismiss={() => setDialog(false)}>
       <div className="admin-modal-heading"><div><span className="admin-eyebrow">{section.toUpperCase()}</span><h2 id="admin-create-title">{section === "Alumnos" && editingStudent ? "Editar alumno" : section === "Profesores" && editingTeacher ? "Editar profesor" : section === "Cursos" && editingCourseId ? "Editar curso" : section === "Rankings" && editingRankingId ? "Editar ranking" : actionLabel[section] || "Nuevo registro"}</h2><p>{section === "Alumnos" ? "Ingresa los datos del estudiante y su acceso al portal." : section === "Profesores" ? "El horario se asigna con cada curso. Aquí puedes configurar sus honorarios." : section === "Cursos" ? "Define el costo, las fechas y el horario. Puedes asignar profesores y alumnos más adelante." : section === "Clases" ? "Añade una sesión a uno de los cursos asociados al profesor." : section === "Rankings" ? "Define fecha, sede, aforo y tarifas para alumnos y público general." : "Completa los datos principales para continuar."}</p></div><button className="admin-icon-button" aria-label="Cerrar" onClick={() => { setDialog(false); setEditingCourseId(null); setEditingRankingId(null); }}><X size={18} /></button></div>
@@ -604,10 +626,15 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
         <div className="admin-modal-actions"><button type="button" className="admin-secondary-button" onClick={() => { setDialog(false); setEditingCourseId(null); setEditingRankingId(null); }}>Cancelar</button><button type="submit" disabled={!opsReady||saving} className="admin-primary-button">{(section === "Alumnos" && editingStudent || section === "Profesores" && editingTeacher) ? <Check size={16}/> : <Plus size={16}/>} {section === "Alumnos" && editingStudent || section === "Profesores" && editingTeacher ? "Guardar cambios" : section === "Cursos" ? editingCourseId ? "Guardar cambios" : "Crear curso" : section === "Clases" ? "Crear clase" : section === "Rankings" ? editingRankingId ? "Guardar cambios" : "Crear ranking" : "Guardar"}</button></div>
       </form></Modal>}
     {scheduleEditor && <Modal className="admin-form-modal course-modal schedule-editor-modal" labelledBy="schedule-editor-title" notice={toast} onDismiss={() => setScheduleEditor(null)}><div className="admin-modal-heading"><div><span className="admin-eyebrow">HORARIO SEMANAL</span><h2 id="schedule-editor-title">{scheduleEditor.step === "edit" ? "Ver y editar horario" : "Confirma el horario"}</h2><p>{scheduleEditor.step === "edit" ? "Marca bloques de dos horas. Revisa los cambios antes de aplicarlos." : "Verifica los días y horas que quedarán guardados en el curso."}</p></div><button className="admin-icon-button" aria-label="Cerrar" onClick={() => setScheduleEditor(null)}><X size={18} /></button></div>{scheduleEditor.step === "edit" ? <><div className="course-calendar-scroll"><div className="course-calendar"><div className="course-calendar-corner">INICIO</div>{["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => <div className="course-weekday" key={day}>{day}</div>)}{twoHourBlocks.map((time) => <div className="course-calendar-row" key={time}><div className="course-time-label">{time}<small>2 horas</small></div>{["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => { const key = `${day} · ${time}`; const selected = scheduleEditor.draft.includes(key), occupied=reservedSlot(key); return <button key={key} type="button" disabled={occupied && !selected} title={occupied?"Profesor ocupado":undefined} aria-label={`${day}, ${time}${occupied?", ocupado":""}`} aria-pressed={selected} className={`course-slot ${selected ? "selected" : ""}`} onClick={() => setScheduleEditor((current) => current ? { ...current, draft: selected ? current.draft.filter((slot) => slot !== key) : [...current.draft, key] } : current)}>{selected ? <CheckCircle2 size={14} /> : <Plus size={12} />}</button>; })}</div>)}</div></div><div className="teacher-calendar-footer"><span>{scheduleEditor.draft.length} bloques seleccionados</span><strong>{scheduleEditor.draft.length * 2} h / semana</strong></div><div className="admin-modal-actions"><button className="admin-secondary-button" onClick={() => setScheduleEditor(null)}>Cancelar</button><button className="admin-primary-button" onClick={confirmCourseSchedule}>Revisar cambios <ChevronRight size={16} /></button></div></> : <><div className="schedule-doublecheck"><span><CheckCircle2 size={20} /></span><div><strong>{scheduleEditor.draft.length} bloques · {scheduleEditor.draft.length * 2} horas semanales</strong><p>{scheduleEditor.draft.join(" · ")}</p></div></div><p className="admin-form-hint">Al confirmar, estas franjas definirán las fechas y horas disponibles para programar clases. Puedes volver a editarlas después.</p><div className="admin-modal-actions"><button className="admin-secondary-button" onClick={() => setScheduleEditor({ ...scheduleEditor, step: "edit" })}>Volver a editar</button><button className="admin-primary-button" onClick={confirmCourseSchedule}><Check size={16} />Confirmar horario</button></div></>}</Modal>}
-    {editRecord && <Modal className="admin-form-modal generic-edit-modal" label="Editar registro" notice={toast} onDismiss={() => setEditRecord(null)}><div className="admin-modal-heading"><div><span className="admin-eyebrow">{editRecord.section.toUpperCase()}</span><h2>Editar registro</h2><p>Actualiza los datos y guarda los cambios.</p></div><button className="admin-icon-button" aria-label="Cerrar" onClick={() => setEditRecord(null)}><X size={18} /></button></div><form onSubmit={saveGenericEdit}>{editRecord.values.map((value, index) => <label className="admin-form-label" key={index}>{getColumnLabels(editRecord.section, editRecord.values)[index] || `Dato ${index + 1}`}<input readOnly={editRecord.section==="Clases" && !!savedLessons[editRecord.index] && index!==0} value={value} onChange={(e) => setEditRecord((current) => current ? { ...current, values: current.values.map((item, itemIndex) => itemIndex === index ? e.target.value : item) } : current)} /></label>)}<div className="admin-modal-actions"><button type="button" className="admin-secondary-button" onClick={() => setEditRecord(null)}>Cancelar</button><button className="admin-primary-button" type="submit"><Check size={16} />Guardar cambios</button></div></form></Modal>}
+    {editRecord && <Modal className="admin-form-modal generic-edit-modal" label="Editar registro" notice={toast} onDismiss={() => setEditRecord(null)}><div className="admin-modal-heading"><div><span className="admin-eyebrow">{editRecord.section.toUpperCase()}</span><h2>Editar registro</h2><p>Actualiza los datos y guarda los cambios.</p></div><button className="admin-icon-button" aria-label="Cerrar" onClick={() => setEditRecord(null)}><X size={18} /></button></div><form onSubmit={saveGenericEdit}>{editRecord.values.map((value, index) => <label className="admin-form-label" key={index}>{getColumnLabels(editRecord.section, editRecord.values)[index] || `Dato ${index + 1}`}{editRecord.section==="Clases" && index===3 && !savedLessons[editRecord.index]?.teacher
+      ? <select value={value === "Por asignar" ? "" : value} onChange={e=>setEditRecord(current=>current ? {...current,values:current.values.map((item,i)=>i===index?e.target.value:item)} : current)}>
+          <option value="">Por asignar</option>
+          {courses.find(course=>course.id===savedLessons[editRecord.index]?.courseId)?.teachers.map(teacher=><option key={teacher}>{teacher}</option>)}
+        </select>
+      : <input readOnly={editRecord.section==="Clases" && !!savedLessons[editRecord.index] && index!==0} value={value} onChange={(e) => setEditRecord((current) => current ? { ...current, values: current.values.map((item, itemIndex) => itemIndex === index ? e.target.value : item) } : current)} />}</label>)}<div className="admin-modal-actions"><button type="button" className="admin-secondary-button" onClick={() => setEditRecord(null)}>Cancelar</button><button className="admin-primary-button" type="submit"><Check size={16} />Guardar cambios</button></div></form></Modal>}
     {studentDetails && <Modal className="admin-form-modal enrollment-details-modal" labelledBy="student-enrollment-title" notice={toast} onDismiss={() => setStudentDetails(null)}><div className="admin-modal-heading"><div><span className="admin-eyebrow">DETALLE DE MATRÍCULA</span><h2 id="student-enrollment-title">{studentDetails[0]}</h2><p>DNI {studentDetails[1]} · {calculateAge(studentDetails[2])} años · Nivel {studentDetails[3]}</p></div><button className="admin-icon-button" aria-label="Cerrar" onClick={() => setStudentDetails(null)}><X size={18}/></button></div>{courses.filter((course) => course.students.includes(studentDetails[0])).length ? <div className="enrollment-course-list">{courses.filter((course) => course.students.includes(studentDetails[0])).map((course) => <article className="enrollment-course-card" key={course.id}><div className="enrollment-course-heading"><div><span>CURSO MATRICULADO</span><h3>{course.name}</h3></div><b>{course.level}</b></div><div className="enrollment-course-meta"><div><small>Vigencia hasta</small><strong>{formatLongDate(course.ends)}</strong></div><div><small>Cobrado a este alumno</small><strong>S/ {(finance.receipts.filter(r=>r.courseId===course.id && r.student===studentDetails[0]).reduce((n,r)=>n+r.cents,0)/100).toFixed(2)}</strong></div><div><small>Costo del curso</small><strong>S/. {Number(course.price).toFixed(2)}</strong></div></div><p className="enrollment-course-schedule">Horario: {course.slots.join(" · ")}</p></article>)}</div> : <div className="course-students-empty">Este alumno aún no está matriculado en un curso.</div>}<div className="admin-modal-actions"><button className="admin-primary-button" onClick={() => setStudentDetails(null)}>Listo</button></div></Modal>}
     {courseStudentsView && <Modal className="admin-form-modal course-students-modal" labelledBy="course-students-title" notice={toast} onDismiss={() => setCourseStudentsView(null)}><div className="admin-modal-heading"><div><span className="admin-eyebrow">DETALLE DEL CURSO</span><h2 id="course-students-title">{courseStudentsView.name}</h2><p>{courseStudentsView.students.length} {courseStudentsView.students.length === 1 ? "alumno" : "alumnos"} · Nivel {courseStudentsView.level}</p></div><button className="admin-icon-button" aria-label="Cerrar" onClick={() => setCourseStudentsView(null)}><X size={18}/></button></div><div className="course-detail-summary"><div><small>Profesores</small><strong>{courseStudentsView.teachers.join(", ") || "Sin asignar"}</strong></div><div><small>Vigencia</small><strong>{formatLongDate(courseStudentsView.starts)} – {formatLongDate(courseStudentsView.ends)}</strong></div><div><small>Costo</small><strong>S/. {Number(courseStudentsView.price).toFixed(2)}</strong></div><div><small>Horario semanal</small><strong>{courseStudentsView.slots.join(" · ") || "Sin horario"}</strong></div></div><div className="course-students-label"><Users size={16}/> Alumnos matriculados</div><div className="course-student-list">{courseStudentsView.students.length ? courseStudentsView.students.map((name, i) => <article className="course-student-item" key={`${name}-${i}`}><span className="course-student-avatar">{name.split(" ").map((part) => part[0]).slice(0,2).join("")}</span><div><strong>{name}</strong><small>{courseStudentsView.level}</small></div><span className="course-student-schedule">{courseStudentsView.slots.join(" · ")}</span></article>) : <div className="course-students-empty">Aún no hay alumnos matriculados.</div>}</div><div className="admin-modal-actions"><button className="admin-primary-button" onClick={() => setCourseStudentsView(null)}>Cerrar</button></div></Modal>}
-    {deleteRecord && <Modal className="admin-form-modal delete-confirm-modal" label="Eliminar registro" alert notice={toast} onDismiss={() => setDeleteRecord(null)}><div className="delete-confirm-icon"><Trash2 size={20} /></div><h2>¿Eliminar este registro?</h2><p><strong>{deleteRecord.name}</strong> se retirará de {academyName}.</p><div className="admin-modal-actions"><button className="admin-secondary-button" onClick={() => setDeleteRecord(null)}>Cancelar</button><button className="admin-danger-button" disabled={saving} onClick={confirmDeleteRecord}>{saving?"Eliminando…":"Eliminar"}</button></div></Modal>}
+    {deleteRecord && <Modal className="admin-form-modal delete-confirm-modal" label="Eliminar registro" alert notice={toast} onDismiss={() => setDeleteRecord(null)}><div className="delete-confirm-icon"><Trash2 size={20} /></div><h2>¿Eliminar este registro?</h2><p><strong>{deleteRecord.name}</strong> se retirará de {academyName}.</p>{deleteRecord.email && <p>La cuenta se eliminará definitivamente y su correo podrá volver a usarse.{deleteRecord.section === "Profesores" ? " Las clases del profesor quedarán sin asignar." : " Sus matrículas se retirarán de los cursos."}</p>}<div className="admin-modal-actions"><button className="admin-secondary-button" onClick={() => setDeleteRecord(null)}>Cancelar</button><button className="admin-danger-button" disabled={saving} onClick={confirmDeleteRecord}>{saving?"Eliminando…":"Eliminar"}</button></div></Modal>}
     {toast && !(bulkAction || dialog || scheduleEditor || editRecord || studentDetails || courseStudentsView || deleteRecord) && <div role="status" className="admin-toast"><CheckCircle2 size={17} />{toast}<button onClick={() => setToast("")} aria-label="Cerrar"><X size={15} /></button></div>}
   </main>;
 }

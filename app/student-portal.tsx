@@ -8,7 +8,7 @@ import MemberWorkspace from "@/components/member-workspace";
 import {PublishedGroups,StandingsTable,useStandings} from "@/components/academy-standings";
 
 type Section="Inicio"|"Mis clases"|"Rankings"|"Mi perfil";
-type Lesson={id:string;title:string;course:string;teacher:string;startsAt:string;status:string;response:string|null};
+type Lesson={id:string;title:string;course:string;teacher:string|null;startsAt:string;status:string;response:string|null};
 type Data={classes:Lesson[];courses:{name:string}[];announcements:string[][];payments:{id:string;purpose:string;amount:number;status:string;date:string}[];memberships:{name:string;ends:string}[];entries:{id:string;title:string;paid:boolean}[]};
 const paymentLabels: Record<string,string> = {paid:"Pagado",pending:"Pendiente",failed:"Fallido",refunded:"Reembolsado"};
 const purposeLabels: Record<string,string> = {membership:"Membresía",ranking:"Ranking",enrollment:"Matrícula"};
@@ -44,7 +44,7 @@ export default function StudentPortal({name,academy,email,logo}:{name:string;aca
   const next=upcoming[0];
   const pending=upcoming.filter(c=>Date.parse(c.startsAt)>now && !c.response).length;
   const showAgenda=()=>{setHistoryView(false);setTab("Mis clases");};
-  const attendance=(c:Lesson)=>c.status!=="completed" && Date.parse(c.startsAt)>now
+  const attendance=(c:Lesson)=>!c.teacher ? <span className="learner-status">Profesor por asignar</span> : c.status!=="completed" && Date.parse(c.startsAt)>now
     ? c.response==="yes"
       ? <div className="student-confirmed"><CheckCircle2 size={17}/> Asistencia confirmada</div>
       : <div className="learner-actions"><button className="teacher-accept" disabled={busy} onClick={()=>reply(c.id,"yes")}>Sí, asistiré</button><button className="teacher-reschedule-trigger" disabled={busy||c.response==="no"} onClick={()=>reply(c.id,"no")}>{c.response==="no"?"Ausencia comunicada":"No asistiré"}</button></div>
@@ -64,7 +64,7 @@ export default function StudentPortal({name,academy,email,logo}:{name:string;aca
       <div className="learner-overview">
         <section className="student-next learner-hero"><span className="student-label"><CalendarDays size={18}/> {next && Date.parse(next.startsAt)<=now?"Clase en curso":"Próxima clase"}</span>
           <h2>{next?.title||"Sin clases programadas"}</h2>
-          {next?<><p className="learner-meta"><Clock3 size={16}/> {date(next.startsAt)}</p><p className="learner-meta"><UserRound size={16}/> {next.teacher} · {next.course}</p>{attendance(next)}</>:<p>Tu academia publicará aquí tus próximas sesiones.</p>}
+          {next?<><p className="learner-meta"><Clock3 size={16}/> {date(next.startsAt)}</p><p className="learner-meta"><UserRound size={16}/> {next.teacher || "Profesor por asignar"} · {next.course}</p>{attendance(next)}</>:<p>Tu academia publicará aquí tus próximas sesiones.</p>}
           <button className="learner-agenda" onClick={showAgenda}>Ver mi agenda <ArrowRight size={16}/></button>
         </section>
         <section className="student-block learner-courses"><h2><GraduationCap size={21}/> Mis cursos</h2>{data.courses.length?data.courses.map((c,i)=><div className="learner-course" key={i}><GraduationCap size={17}/><strong>{c.name}</strong></div>):<p>Aún no tienes cursos asignados.</p>}</section>
@@ -73,7 +73,7 @@ export default function StudentPortal({name,academy,email,logo}:{name:string;aca
     </>}
     {tab==="Mis clases"&&data&&<>
       <div className="learner-filters" aria-label="Filtrar clases"><button aria-pressed={!historyView} onClick={()=>setHistoryView(false)}><CalendarDays size={17}/> Próximas · {upcoming.length}</button><button aria-pressed={historyView} onClick={()=>setHistoryView(true)}><History size={17}/> Historial · {history.length}</button></div>
-      <div className="learner-lessons">{(historyView?history:upcoming).map(c=><article key={c.id} className="student-block learner-lesson"><span className="learner-date">{new Date(c.startsAt).toLocaleDateString("es-PE",{day:"numeric",month:"short",timeZone:"America/Lima"})}</span><div><span className="learner-kicker">{c.course}</span><h2>{c.title}</h2><p>{date(c.startsAt)} · {c.teacher}</p>{attendance(c)}</div></article>)}
+      <div className="learner-lessons">{(historyView?history:upcoming).map(c=><article key={c.id} className="student-block learner-lesson"><span className="learner-date">{new Date(c.startsAt).toLocaleDateString("es-PE",{day:"numeric",month:"short",timeZone:"America/Lima"})}</span><div><span className="learner-kicker">{c.course}</span><h2>{c.title}</h2><p>{date(c.startsAt)} · {c.teacher || "Profesor por asignar"}</p>{attendance(c)}</div></article>)}
       {!(historyView?history:upcoming).length&&<div className="student-block learner-empty">{historyView?"Todavía no hay sesiones en tu historial.":"Tu academia aún no ha programado nuevas clases."}</div>}</div>
     </>}
     {tab==="Rankings"&&<div className="student-home"><section className="student-block"><h2><Trophy size={20}/> Rankings abiertos</h2>

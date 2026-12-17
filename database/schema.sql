@@ -59,13 +59,13 @@ CREATE TABLE course_slots (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE classes (
   id CHAR(36) PRIMARY KEY, academy_id CHAR(36) NOT NULL, course_id CHAR(36) NOT NULL,
-  teacher_id CHAR(36) NOT NULL, title VARCHAR(160) NOT NULL, starts_at DATETIME NOT NULL,
+  teacher_id CHAR(36) NULL, title VARCHAR(160) NOT NULL, starts_at DATETIME NOT NULL,
   status ENUM('scheduled','accepted','rescheduled','cancelled','completed') NOT NULL DEFAULT 'scheduled',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_class_tenant_time (academy_id,starts_at),
   FOREIGN KEY(academy_id) REFERENCES academies(id) ON DELETE CASCADE,
   FOREIGN KEY(course_id) REFERENCES courses(id) ON DELETE CASCADE,
-  FOREIGN KEY(teacher_id) REFERENCES users(id) ON DELETE RESTRICT
+  CONSTRAINT fk_class_teacher FOREIGN KEY(teacher_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE attendance (
   class_id CHAR(36) NOT NULL, student_id CHAR(36) NOT NULL,
@@ -74,12 +74,12 @@ CREATE TABLE attendance (
   FOREIGN KEY(student_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE announcements (
-  id CHAR(36) PRIMARY KEY, academy_id CHAR(36) NOT NULL, author_id CHAR(36) NOT NULL,
+  id CHAR(36) PRIMARY KEY, academy_id CHAR(36) NOT NULL, author_id CHAR(36) NULL,
   title VARCHAR(180) NOT NULL, body TEXT NOT NULL, published_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_announcement_tenant (academy_id,published_at),
   FOREIGN KEY(academy_id) REFERENCES academies(id) ON DELETE CASCADE,
-  FOREIGN KEY(author_id) REFERENCES users(id) ON DELETE RESTRICT
+  CONSTRAINT fk_announcement_author FOREIGN KEY(author_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE plans (
   id CHAR(36) PRIMARY KEY, academy_id CHAR(36) NOT NULL, name VARCHAR(120) NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE memberships (
   FOREIGN KEY(plan_id) REFERENCES plans(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE payments (
-  id CHAR(36) PRIMARY KEY, academy_id CHAR(36) NOT NULL, student_id CHAR(36) NOT NULL,
+  id CHAR(36) PRIMARY KEY, academy_id CHAR(36) NOT NULL, student_id CHAR(36) NULL,
   purpose ENUM('membership','ranking','enrollment') NOT NULL, reference_id CHAR(36) NOT NULL,
   amount DECIMAL(10,2) NOT NULL, currency CHAR(3) NOT NULL DEFAULT 'PEN',
   status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
@@ -104,7 +104,7 @@ CREATE TABLE payments (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at DATETIME NULL,
   KEY idx_payment_tenant_student (academy_id,student_id,created_at),
   FOREIGN KEY(academy_id) REFERENCES academies(id) ON DELETE CASCADE,
-  FOREIGN KEY(student_id) REFERENCES users(id) ON DELETE RESTRICT
+  CONSTRAINT fk_payment_student FOREIGN KEY(student_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE rankings (
   id CHAR(36) PRIMARY KEY, academy_id CHAR(36) NOT NULL, title VARCHAR(180) NOT NULL,
@@ -117,7 +117,7 @@ CREATE TABLE rankings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE ranking_entries (
   id CHAR(36) PRIMARY KEY, ranking_id CHAR(36) NOT NULL, academy_id CHAR(36) NOT NULL,
-  student_id CHAR(36) NULL, participant_name VARCHAR(160) NOT NULL, dni CHAR(8) NOT NULL,
+  student_id CHAR(36) NULL, participant_name VARCHAR(160) NOT NULL, dni CHAR(8) NULL,
   participant_type ENUM('student','external') NOT NULL, seed_weight TINYINT UNSIGNED NULL,
   group_number SMALLINT UNSIGNED NULL, payment_id CHAR(36) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

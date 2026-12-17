@@ -13,7 +13,7 @@ export async function GET(){
     if(user?.role!=="student" || !user.academyId)return Response.json({error:"Inicia sesión como alumno."},{status:403});
     const query=(sql:string)=>getDb().execute<RowDataPacket[]>(sql,[user.academyId,user.id]).then(([rows])=>rows);
     const [classes,courses,payments,memberships,announcements,finance,events,profile]=await Promise.all([
-      query("SELECT c.id,c.title,c.starts_at AS startsAt,c.status,co.name AS course,t.full_name AS teacher,a.response FROM classes c JOIN course_students cs ON cs.course_id=c.course_id JOIN courses co ON co.id=c.course_id JOIN users t ON t.id=c.teacher_id LEFT JOIN attendance a ON a.class_id=c.id AND a.student_id=cs.student_id WHERE c.academy_id=? AND cs.student_id=? AND c.status<>'cancelled' ORDER BY c.starts_at"),
+      query("SELECT c.id,c.title,c.starts_at AS startsAt,c.status,co.name AS course,t.full_name AS teacher,a.response FROM classes c JOIN course_students cs ON cs.course_id=c.course_id JOIN courses co ON co.id=c.course_id LEFT JOIN users t ON t.id=c.teacher_id AND t.academy_id=c.academy_id LEFT JOIN attendance a ON a.class_id=c.id AND a.student_id=cs.student_id WHERE c.academy_id=? AND cs.student_id=? AND c.status<>'cancelled' ORDER BY c.starts_at"),
       query("SELECT c.name,c.level FROM courses c JOIN course_students cs ON cs.course_id=c.id WHERE c.academy_id=? AND cs.student_id=? AND c.status='active' ORDER BY c.name"),
       query("SELECT id,purpose,amount,status,created_at AS date FROM payments WHERE academy_id=? AND student_id=? ORDER BY created_at DESC"),
       query("SELECT p.name,DATE_FORMAT(m.ends_on,'%Y-%m-%d') AS ends,m.status FROM memberships m JOIN plans p ON p.id=m.plan_id WHERE m.academy_id=? AND m.student_id=? ORDER BY m.ends_on DESC"),
@@ -42,7 +42,7 @@ export async function POST(request:Request){
     try {
       await db.beginTransaction();
       const [allowed]=await db.execute<RowDataPacket[]>(
-        "SELECT c.id FROM classes c JOIN course_students cs ON cs.course_id=c.course_id WHERE c.academy_id=? AND cs.student_id=? AND c.id=? AND c.starts_at>NOW() AND c.status IN ('scheduled','accepted','rescheduled') FOR UPDATE",
+        "SELECT c.id FROM classes c JOIN course_students cs ON cs.course_id=c.course_id WHERE c.academy_id=? AND cs.student_id=? AND c.id=? AND c.teacher_id IS NOT NULL AND c.starts_at>NOW() AND c.status IN ('scheduled','accepted','rescheduled') FOR UPDATE",
         [user.academyId,user.id,id]);
       if (!allowed.length) { await db.rollback(); return Response.json({error:"La clase ya no admite respuestas."},{status:409}); }
       const [previous]=await db.execute<RowDataPacket[]>("SELECT response FROM attendance WHERE class_id=? AND student_id=? FOR UPDATE",[id,user.id]);

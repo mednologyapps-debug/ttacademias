@@ -31,7 +31,7 @@ export async function projectCourses(db:PoolConnection, academy:string, data:Fin
   }
   for(const receipt of data.receipts){
     const existing=old?.receipts.find(r=>r.id===receipt.id);
-    if(existing?.studentId){receipt.studentId=existing.studentId;continue;}
+    if(existing?.studentId !== undefined){receipt.studentId=existing.studentId;continue;}
     const matches=users.filter(u=>u.role==="student" && u.full_name===receipt.student);
     if(matches.length===1)receipt.studentId=matches[0].id;
     else delete receipt.studentId;
@@ -70,7 +70,7 @@ export async function projectCourses(db:PoolConnection, academy:string, data:Fin
     lesson.projectedId=id;
     const prior=old?.lessons?.find(s=>s.courseId===lesson.courseId && s.id===lesson.id);
     if(prior && JSON.stringify(prior)===JSON.stringify(lesson))continue;
-    const teacher=member(lesson.teacher!,"teacher");
+    const teacher=lesson.teacher ? member(lesson.teacher,"teacher") : null;
     const [existing]=await db.execute<RowDataPacket[]>("SELECT id FROM classes WHERE id=? AND academy_id=?",[id,academy]);
     if(existing.length)await db.execute("UPDATE classes SET title=?,teacher_id=?,status=IF(?='cancelled','cancelled',status) WHERE id=? AND academy_id=?",[lesson.title,teacher,lesson.status||"scheduled",id,academy]);
     else await db.execute("INSERT INTO classes (id,academy_id,course_id,teacher_id,title,starts_at,status) VALUES (?,?,?,?,?,?,?)",[id,academy,lesson.courseId,teacher,lesson.title,new Date(lesson.startsAt),lesson.status||"scheduled"]);

@@ -177,3 +177,16 @@ test("Un pago de prueba habilita el cupo sin crear un ingreso real",()=>{
   assert.equal(saved.event.participants[0].receipt,undefined);
   assert.deepEqual(saved.event.participants[0].checkout,player.checkout);
 });
+
+test("Una clase que queda sin profesor se conserva sin imputar honorarios", async () => {
+  const {courseLessons,teacherPay}=await import("../lib/teaching-ledger.ts");
+  const course = {id:"curso", name:"Curso", level:"Básico", teachers:["Ana"], students:[],
+    price:"40", starts:"2026-12-01", ends:"2026-12-20", slots:[]};
+  const contract = {courseId:course.id, teacher:"Ana", role:"Principal", cents:4000};
+  const lesson = {id:"clase", courseId:course.id, title:"Práctica", startsAt:"2026-12-15T17:00:00-05:00", teacher:null};
+  assert.doesNotThrow(() => validateFinance({courses:[course], teachers:[["Ana","","","ana@example.test","",""]],
+    contracts:[contract], receipts:[], lessons:[lesson]}));
+  const lessons = courseLessons(course, [], [lesson]);
+  assert.deepEqual(lessons, [lesson]);
+  assert.deepEqual(teacherPay(course, "Ana", contract, lessons, []).entries, []);
+});

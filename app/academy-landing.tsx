@@ -7,7 +7,7 @@ import RegistrationForm from "./registro/registration-form";
 import {useStandings} from "@/components/academy-standings";
 import RankingRegistration from "./ranking/[id]/ranking-registration";
 import "./landing-editorial.css";
-import { Activity, ArrowLeft, ArrowRight, CalendarDays, Menu, Trophy, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, CalendarDays, Menu, Trophy, X, MapPin, Pause, Play } from "lucide-react";
 
 type Props = { academyName: string; logoUrl: string | null; primaryColor: string; teachers: string[]; canEnroll:boolean };
 const slides = [
@@ -27,9 +27,11 @@ const demoCoaches: Record<string, { portrait: string; specialty: string }> = {
 };
 
 export default function AcademyLanding({ academyName, logoUrl, primaryColor, teachers, canEnroll }: Props) {
-  const {result: standings}=useStandings();
+  const {result: standings,error: standingsError}=useStandings();
   const ranking=standings?.open.find(item=>item.entries<item.capacity) ?? standings?.open[0];
   const [slide, setSlide] = useState(0); const [menuOpen, setMenuOpen] = useState(false); const [modal, setModal] = useState<"registration" | "ranking" | null>(null);
+  const [paused,setPaused]=useState(false);
+  const [eventId,setEventId]=useState<string|null>(null);
   const current = slides[slide];
   useEffect(() => {
     if (!menuOpen) return;
@@ -44,10 +46,10 @@ export default function AcademyLanding({ academyName, logoUrl, primaryColor, tea
   }, [menuOpen]);
   function go(direction: number) { setSlide((n) => (n + direction + slides.length) % slides.length); }
   useEffect(() => {
-    if (modal || menuOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (modal || menuOpen || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => setSlide((n) => (n + 1) % slides.length), 7000);
     return () => window.clearInterval(timer);
-  }, [modal, menuOpen]);
+  }, [modal, menuOpen, paused]);
   return <main className="academy-landing-v2" style={{ ["--brand" as string]: primaryColor } as React.CSSProperties}>
     <header className="club-header">
       <div className="club-nav">
@@ -79,7 +81,7 @@ export default function AcademyLanding({ academyName, logoUrl, primaryColor, tea
             : <a className="club-action" href={slide === 2 ? "#ranking" : "#academia"}>{current.cta}</a>}
         </div>
       </div>
-      <div className="hero-v2-controls"><div>
+      <div className="hero-v2-controls"><div><button type="button" aria-label={paused?"Reanudar presentación":"Pausar presentación"} onClick={()=>setPaused(p=>!p)}>{paused?<Play/>:<Pause/>}</button>
         <button onClick={() => go(-1)} aria-label="Imagen anterior"><ArrowLeft /></button>
         <button onClick={() => go(1)} aria-label="Imagen siguiente"><ArrowRight /></button>
       </div></div>
@@ -92,8 +94,7 @@ export default function AcademyLanding({ academyName, logoUrl, primaryColor, tea
         <button type="button" className="club-action" onClick={() => setModal("registration")}>{canEnroll ? "Matricúlate en la academia" : "Solicitar información"}</button>
       </div>
       <div className="club-training-preview">
-        <img src={slides[2].image} alt="Mesa de tenis preparada para la práctica" loading="lazy" />
-
+        <img src={slides[2].image} alt="Mesa de tenis preparada para la práctica" loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/><div className="club-training-note"><strong>Técnica en la mesa</strong><span>Entrenamiento para todos los niveles</span></div>
       </div>
     </section>
 
@@ -127,7 +128,7 @@ export default function AcademyLanding({ academyName, logoUrl, primaryColor, tea
         })}
       </div>
     </section>}
-    <section id="ranking" className="landing-ranking-v2"><div className="ranking-v2-orb"/><div className="ranking-v2-copy"><h2>{ranking?<>Próximo ranking<br/><em>de la academia</em></>:<>Consulta el ranking<br/><em>de la academia</em></>}</h2><p>{ranking?"Revisa los detalles y asegura tu lugar en el próximo encuentro.":"Revisa la tabla de posiciones y descubre cómo avanza la comunidad de la academia."}</p><a href="/rankings" className="ranking-v2-link">Ver tabla de posiciones</a></div>{ranking?<article className="ranking-v2-card"><div className="ranking-status-v2">{ranking.entries>=ranking.capacity?"Cupos agotados":"Inscripción abierta"}</div><h3>{ranking.title}</h3><div className="ranking-facts-v2"><p><CalendarDays size={17}/><span><small>Fecha y hora</small><strong>{new Date(ranking.date+"T12:00:00").toLocaleDateString("es-PE",{dateStyle:"medium"})+" · "+ranking.time}</strong></span></p><p><Activity size={17}/><span><small>Sede</small><strong>{ranking.venue}</strong></span></p></div><div className="ranking-prices-v2"><div><small>Tarifa estudiante</small><strong>S/ {Number(ranking.studentPrice).toFixed(2)}</strong></div><div><small>Tarifa externa</small><strong>S/ {Number(ranking.publicPrice).toFixed(2)}</strong></div></div><div className="ranking-card-footer-v2"><span>Aforo máximo: {ranking.capacity} jugadores</span>{ranking.entries<ranking.capacity && <button type="button" onClick={()=>setModal("ranking")} className="ranking-v2-primary">Inscribirme</button>}</div></article>:<div className="ranking-v2-empty"><Trophy size={26}/><strong>Pronto habrá un nuevo ranking</strong><span>La tabla de posiciones de la academia está disponible para consulta.</span></div>}</section>
+    <section id="ranking" className="landing-ranking-v2"><div className="ranking-v2-orb" aria-hidden="true"/><span className="club-ranking-ball" aria-hidden="true"/><div className="ranking-v2-copy"><h2>{ranking?<>Próximo ranking<br/><em>de la academia</em></>:<>Consulta el ranking<br/><em>de la academia</em></>}</h2><p>{ranking?"Revisa los detalles y asegura tu lugar en el próximo encuentro.":"Revisa la tabla de posiciones y descubre cómo avanza la comunidad de la academia."}</p><a href="/rankings" className="ranking-v2-link">Ver tabla de posiciones</a></div>{ranking?<article className="ranking-v2-card"><div className="ranking-status-v2">{ranking.entries>=ranking.capacity?"Cupos agotados":"Inscripción abierta"}</div><h3>{ranking.title}</h3><div className="ranking-facts-v2"><p><CalendarDays size={17}/><span><small>Fecha y hora</small><strong>{new Date(ranking.date+"T12:00:00").toLocaleDateString("es-PE",{dateStyle:"medium"})+" · "+ranking.time}</strong></span></p><p><MapPin size={17}/><span><small>Sede</small><strong>{ranking.venue}</strong></span></p></div><div className="ranking-prices-v2"><div><small>Tarifa estudiante</small><strong>S/ {Number(ranking.studentPrice).toFixed(2)}</strong></div><div><small>Tarifa externa</small><strong>S/ {Number(ranking.publicPrice).toFixed(2)}</strong></div></div><div className="ranking-card-footer-v2"><div className="club-capacity"><span>{ranking.entries} / {ranking.capacity} inscritos</span><progress aria-label="Cupos ocupados" value={ranking.entries} max={Math.max(1,ranking.capacity)}/></div>{ranking.entries<ranking.capacity && <button type="button" onClick={()=>{setEventId(ranking.id);setModal("ranking");}} className="ranking-v2-primary">Inscribirme</button>}</div></article>:<div className="ranking-v2-empty"><Trophy size={26}/><strong>{standingsError?"No se pudieron cargar los rankings":standings?"Pronto habrá un nuevo ranking":"Consultando competencias…"}</strong><span>La tabla de posiciones de la academia está disponible para consulta.</span></div>}</section>
     <footer className="landing-footer-v2"><Link href="#inicio" className="landing-brand-v2"><span>{logoUrl ? <img src={logoUrl} alt="" width={24} height={24} style={{objectFit:"contain"}}/> : <Activity size={18}/>}</span>{academyName}</Link><span>Tenis de mesa, comunidad y progreso.</span><Link href="/login">Acceso para alumnos y profesores</Link></footer>
     {modal && (
       <Modal className={`public-form-dialog ${modal === "registration" ? "enroll" : "ranking"}`}
@@ -136,7 +137,7 @@ export default function AcademyLanding({ academyName, logoUrl, primaryColor, tea
         <button type="button" className="dialog-exit" onClick={() => setModal(null)} aria-label="Cerrar">
           <X size={18}/>
         </button>
-        {modal === "registration" ? <RegistrationForm embedded/> : ranking && <RankingRegistration rankingId={ranking.id} embedded/>}
+        {modal === "registration" ? <RegistrationForm embedded/> : eventId && <RankingRegistration rankingId={eventId} embedded/>}
       </Modal>
     )}
   </main>;

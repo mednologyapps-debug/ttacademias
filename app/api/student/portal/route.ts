@@ -1,3 +1,4 @@
+import {studentDemoEnabled,studentDemo} from "@/lib/student-demo";
 import type {RowDataPacket} from "mysql2";
 import {getCurrentUser} from "@/lib/auth";
 import {getDb} from "@/lib/db";
@@ -8,6 +9,7 @@ import type {Tournament} from "@/lib/tournament";
 export async function GET(){
   try{
     const user=await getCurrentUser();
+    if(studentDemoEnabled(user?.id))return await studentDemo();
     if(user?.role!=="student" || !user.academyId)return Response.json({error:"Inicia sesión como alumno."},{status:403});
     const query=(sql:string)=>getDb().execute<RowDataPacket[]>(sql,[user.academyId,user.id]).then(([rows])=>rows);
     const [classes,courses,payments,memberships,announcements,finance,events,profile]=await Promise.all([
@@ -32,6 +34,7 @@ export async function GET(){
 export async function POST(request:Request){
   try{
     const user=await getCurrentUser();
+    if(studentDemoEnabled(user?.id))return await studentDemo(request);
     if(user?.role!=="student" || !user.academyId)return Response.json({error:"Inicia sesión como alumno."},{status:403});
     const {id,response}=await request.json();
     if(!["yes","no"].includes(response))return Response.json({error:"Respuesta inválida."},{status:400});

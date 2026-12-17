@@ -1,3 +1,4 @@
+import {localBrandEnabled,getLocalBrand,publicLocalBrand,saveLocalBrand} from "@/lib/local-brand";
 import {createHash} from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -6,6 +7,7 @@ import type { RowDataPacket } from "mysql2";
 
 export async function GET() {
   const user = await getCurrentUser();
+  if(localBrandEnabled() && user?.id==="local-demo-admin") return NextResponse.json({academy:publicLocalBrand((await getLocalBrand()).value)});
   if (!user?.academyId) return NextResponse.json({ error: "No autorizado." }, { status: 403 });
   const [rows] = await getDb().query<({ name: string; logoUrl: string | null; primaryColor: string } & RowDataPacket)[]>("SELECT name,logo_url AS logoUrl,primary_color AS primaryColor FROM academies WHERE id=? LIMIT 1", [user.academyId]);
   return NextResponse.json({ academy: rows[0] });
@@ -13,7 +15,8 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "academy_admin" || !user.academyId) return NextResponse.json({ error: "Solo el administrador de academia puede cambiar su marca." }, { status: 403 });
+  const demo=localBrandEnabled() && user?.id==="local-demo-admin";
+  if (!user || user.role !== "academy_admin" || (!demo && !user.academyId)) return NextResponse.json({ error: "Solo el administrador de academia puede cambiar su marca." }, { status: 403 });
   const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data");
   if (Number(request.headers.get("content-length")) > 2_000_000) return NextResponse.json({error:"El archivo es demasiado grande."},{status:413});
   const body = multipart ? Object.fromEntries(await request.formData()) : await request.json();
@@ -32,6 +35,16 @@ export async function PATCH(request: NextRequest) {
         image.readUInt32BE(16)>512 || image.readUInt32BE(20)>512 || image.toString("ascii",image.length-8,image.length-4)!=="IEND")
       return NextResponse.json({error:"La imagen no tiene un formato válido."},{status:400});
     logo="/api/public/logo?v="+createHash("sha256").update(image).digest("hex").slice(0,32);
+  }
+  if(demo) {
+    try {
+      const {revision,value}=await getLocalBrand();
+      if(!image && internal && value.logoUrl!==logo) return NextResponse.json({error:"El logo cambió. Actualiza la página."},{status:409});
+      await saveLocalBrand(revision,{name,primaryColor:color,logoUrl:logo,image:image?.toString("base64")??(internal?value.image:undefined)});
+      return NextResponse.json({ok:true,logoUrl:logo});
+    } catch {
+      return NextResponse.json({error:"No se pudo guardar la identidad local. Vuelve a intentarlo."},{status:503});
+    }
   }
   const db=await getDb().getConnection();
   try {

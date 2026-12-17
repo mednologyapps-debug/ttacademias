@@ -1,3 +1,4 @@
+import {studentDemoEnabled} from "@/lib/student-demo";
 import {getAcademySlug} from "@/lib/tenant";
 import {randomUUID} from "node:crypto";
 import type {RowDataPacket} from "mysql2";
@@ -24,7 +25,7 @@ export async function POST(request:Request) {
       (process.env.SINGLE_ACADEMY_HOST==="romantic-purple-hyena-71.hostingersite.com" && !!process.env.DEFAULT_ACADEMY_SLUG && await getAcademySlug()===process.env.DEFAULT_ACADEMY_SLUG);
     if(typeof id!=="string" || !/^[\w-]{1,100}$/.test(id) || typeof dni!=="string" || !/^\d{8}$/.test(dni))throw new EnrollmentError("Revisa el ranking y el DNI de 8 dígitos.",400);
     const user=await getCurrentUser();
-    const isStudent=user?.role==="student" && user.academyId===academy;
+    const isStudent=user?.role==="student" && (user.academyId===academy || (academy==="local-enrollment-demo" && studentDemoEnabled(user.id)));
     let student=!!isStudent;
     if(academy!=="local-enrollment-demo"){
       const [rows]=await getDb().execute<RowDataPacket[]>("SELECT id,dni FROM users WHERE academy_id=? AND status='active' AND role='student' AND (dni=? OR id=?)",[academy,dni,isStudent?user.id:""]);

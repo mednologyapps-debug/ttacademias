@@ -1,7 +1,9 @@
+import {localBrandEnabled,getLocalBrand} from "@/lib/local-brand";
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
 import "./workspace-surfaces.css";
+import "./access.css";
 import { getAcademySlug } from "@/lib/tenant";
 import { getDb } from "@/lib/db";
 import type { RowDataPacket } from "mysql2";
@@ -21,7 +23,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   let color = "#0b50c8";
   try {
-    const slug = await getAcademySlug();
+    if(localBrandEnabled())color=(await getLocalBrand()).value.primaryColor;
+    const slug = localBrandEnabled()?null:await getAcademySlug();
     if (slug) {
       const [rows] = await getDb().query<({ primaryColor: string } & RowDataPacket)[]>("SELECT primary_color AS primaryColor FROM academies WHERE slug=? AND status='active' LIMIT 1", [slug]);
       if (rows[0]?.primaryColor) color = rows[0].primaryColor;

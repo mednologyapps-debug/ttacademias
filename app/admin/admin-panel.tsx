@@ -10,6 +10,7 @@ import type { Finance } from "@/lib/course-finance";
 import type { Tournament, Move } from "@/lib/tournament";
 import EnrollmentPanel from "./enrollment-panel";
 import Modal from "@/components/modal";
+import AccessScanner from "./access-scanner";
 
 import {prepareLogo} from "./prepare-logo";
 import "./workspace.css";
@@ -20,10 +21,10 @@ import {
   ClipboardList, Clock3, CreditCard, GraduationCap, LayoutDashboard, Menu,
   MessageSquareText, Plus, Search, Settings, ShieldCheck, Trophy, UserRound,
   Users, X, CheckCircle2, ArrowUpRight, SlidersHorizontal, MapPin, MoreHorizontal,
-  Pencil, Trash2, CalendarClock, Copy, ExternalLink, Link2, Check, CirclePlus, LogOut,
+  Pencil, Trash2, CalendarClock, Copy, ExternalLink, Link2, Check, CirclePlus, LogOut, ScanLine,
 } from "lucide-react";
 
-type Section = "Resumen" | "Alumnos" | "Profesores" | "Cursos" | "Clases" | "Rankings" | "Pagos" | "Avisos" | "Mi academia";
+type Section = "Resumen" | "Alumnos" | "Profesores" | "Cursos" | "Clases" | "Rankings" | "Pagos" | "Avisos" | "Mi academia" | "Control de acceso";
 type Course = { id: string; name: string; level: string; teachers: string[]; students: string[]; price: string; starts: string; ends: string; slots: string[] };
 type AcademyStudent = { dni: string; name: string };
 type RankingParticipant = { id: string; name: string; kind: "Alumno" | "Externo"; dni?: string; paid: boolean; weight: number; checkout?: {reference:string; mode:"demo"|"free"; cents:number}; group?: number };
@@ -31,6 +32,7 @@ type Ranking = { id: string; title: string; date: string; time: string; venue: s
 const nav: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
   { label: "Resumen", icon: LayoutDashboard, group: "GESTIÓN" },
   { label: "Alumnos", icon: Users, group: "GESTIÓN" },
+  { label: "Control de acceso", icon: ScanLine, group: "GESTIÓN" },
   { label: "Profesores", icon: GraduationCap, group: "GESTIÓN" },
   { label: "Cursos", icon: CalendarDays, group: "ACADEMIA" },
   { label: "Clases", icon: ClipboardList, group: "ACADEMIA" },
@@ -39,7 +41,7 @@ const nav: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
   { label: "Avisos", icon: MessageSquareText, group: "ADMINISTRACIÓN" },
   { label: "Mi academia", icon: Settings, group: "ADMINISTRACIÓN" },
 ];
-const initialRows: Record<Exclude<Section, "Resumen" | "Mi academia">, string[][]> = {
+const initialRows: Record<Exclude<Section, "Resumen" | "Mi academia" | "Control de acceso">, string[][]> = {
   Alumnos: [], Profesores: [], Cursos: [], Clases: [], Rankings: [], Pagos: [], Avisos: [],
 };
 const actionLabel: Partial<Record<Section, string>> = { Alumnos: "Agregar alumno", Profesores: "Agregar profesor", Cursos: "Crear curso", Clases: "Programar clase", Rankings: "Crear ranking", Avisos: "Publicar aviso" };
@@ -418,7 +420,7 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
     setSection(target); setSearch(""); setActiveRankingId(null); setFormTitle(""); setFormDetail(""); setMemberBirth(""); setMemberDni(""); setMemberEmail(""); setMemberPhone("");  setMemberLevel("Intermedio"); setCourseLevel("Intermedio"); setCourseTeachers([]); setCourseStudents([]); setCourseSlots([]); setCoursePrice(""); setCourseStarts(""); setCourseEnds(""); setClassDate(""); setRankingDate(""); setRankingVenue(""); setEditingCourseId(null); setEditingRankingId(null); if (target === "Clases") { const course = courses[0]; setClassCourseId(course?.id || ""); setClassTeacher(course?.teachers[0] || ""); setClassTime(course?.slots[0] || ""); } setDialog(true);
   }
 
-  return <main className="admin-app" style={{ ["--admin-brand" as string]: brandColor } as React.CSSProperties}>
+  return <main className="admin-app" style={{ ["--admin-brand" as string]: /^#[0-9a-f]{6}$/i.test(brandColor)?brandColor:"#0b50c8" } as React.CSSProperties}>
     {opsError && <button className="ops-retry" onClick={refreshOps}>{opsError} Reintentar</button>}
     <aside className={`admin-sidebar ${mobileMenu ? "open" : ""}`}>
       <a href="/" className="rail-brand" aria-label={`Ir a la landing de ${academyName}`}>
@@ -505,8 +507,34 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
           <CourseLedger data={finance} busy={!opsReady||saving}
             mark={(mark,state)=>persist("finance",{value:{...finance,attendance:[...(finance.attendance||[]).filter(m=>m.teacher!==mark.teacher || m.courseId!==mark.courseId || m.lessonId!==mark.lessonId),{...mark,state}]}})}
             save={receipt=>persist("finance",{value:{...finance,receipts:[...finance.receipts,receipt]}})}/>
-        </> : section === "Mi academia" ? <>
-          <div className="admin-page-heading"><div><span className="admin-eyebrow">PERSONALIZACIÓN</span><h1>Mi academia</h1><p>Configura la identidad que verán tus alumnos en el subdominio.</p></div><div className="tenant-domain"><ShieldCheck size={16} /> {typeof window==="undefined"?"":window.location.hostname}</div></div><div className="settings-layout"><section className="admin-panel-card academy-settings-card"><div className="admin-card-heading"><div><h2>Marca y portal</h2><p>Estos datos personalizan el portal de estudiantes.</p></div></div><label className="admin-form-label">Nombre de la academia<input value={academyName} onChange={(e) => setAcademyName(e.target.value)} /></label><label className="admin-form-label">Logo de la academia<input type="file" className="academy-logo-input" accept="image/png,image/jpeg,image/webp" disabled={brandBusy} onChange={e=>{void chooseLogo(e.target.files?.[0]);e.target.value="";}}/><small>PNG, JPG o WebP · Hasta 5 MB</small></label><details className="logo-link-option"><summary>Usar un enlace al logo</summary><label className="admin-form-label">URL del logo<input type="url" value={logoUrl.startsWith("/api/public/logo") ? "" : logoUrl} onChange={e=>{setLogoFile(null);setLogoUrl(e.target.value);}} placeholder="https://.../logo.png"/></label></details><label className="admin-form-label">Color principal<div className="color-picker-row"><input type="color" value={brandColor} onChange={(e) => setBrandColor(e.target.value)} /><input value={brandColor} onChange={(e) => setBrandColor(e.target.value)} /></div></label><button className="admin-primary-button" disabled={brandBusy} onClick={() => void saveAcademySettings()}><CheckCircle2 size={16} /> Guardar cambios</button><p className="admin-form-hint">El logo y el color se guardan y se aplican al subdominio de esta academia.</p></section><section className="admin-panel-card portal-preview-card"><div className="admin-card-heading"><div><h2>Vista previa del estudiante</h2><p>Ejemplo del encabezado de tu portal</p></div></div><div className="portal-preview" style={{ ["--preview-brand" as string]: brandColor } as React.CSSProperties}><div className="preview-header"><span>{logoPreview || logoUrl ? <img src={logoPreview || logoUrl} alt="" /> : <Activity size={18} />}</span><strong>{academyName}</strong></div><div className="preview-welcome"><small>MIÉRCOLES, 18 NOV</small><h3>Hola, Mateo</h3><p>Sede Miraflores</p></div><div className="preview-class"><span>CLASE DE HOY</span><strong>Control de Saques &amp; Topspin</strong><button>Confirmar asistencia</button></div></div></section></div>
+        </> : section === "Control de acceso" ? <AccessScanner/> : section === "Mi academia" ? <>
+          <div className="admin-page-heading"><div><h1>Mi academia</h1><p>Personaliza la identidad que ven tus alumnos y visitantes.</p></div></div>
+          <div className="settings-layout studio-layout">
+            <section className="admin-panel-card academy-settings-card">
+              <div className="studio-heading"><span><Settings size={22}/></span><div><h2>Identidad visual</h2><p>Nombre, logo y color de la academia.</p></div></div>
+              <form className="studio-form" onSubmit={e=>{e.preventDefault();void saveAcademySettings();}}>
+                <label className="admin-form-label">Nombre de la academia<input required minLength={3} maxLength={160} value={academyName} onChange={e=>setAcademyName(e.target.value)}/></label>
+                <div className="studio-upload">
+                  <span className="studio-logo">{logoPreview||logoUrl?<img alt="" src={logoPreview||logoUrl}/>:<Activity size={26}/>}</span>
+                  <div><strong>Logo de la academia</strong><small>{logoFile?"Imagen lista para guardar":"PNG, JPG o WebP · Hasta 5 MB"}</small><label className="studio-file">Elegir imagen<input aria-label="Elegir imagen del logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={brandBusy} onChange={e=>{void chooseLogo(e.target.files?.[0]);e.target.value="";}}/></label></div>
+                  {(logoFile||logoUrl)&&<button type="button" className="admin-icon-button" aria-label="Quitar logo" onClick={()=>{setLogoFile(null);setLogoUrl("");}}><X size={16}/></button>}
+                </div>
+                <details className="logo-link-option"><summary>Usar un enlace al logo</summary><label className="admin-form-label">URL del logo<input type="url" value={logoUrl.startsWith("/api/public/logo")?"":logoUrl} onChange={e=>{setLogoFile(null);setLogoUrl(e.target.value);}} placeholder="https://…/logo.png"/></label></details>
+                <label className="admin-form-label">Color principal<div className="color-picker-row"><input aria-label="Selector de color" type="color" value={/^#[0-9a-f]{6}$/i.test(brandColor)?brandColor:"#0b50c8"} onChange={e=>setBrandColor(e.target.value)}/><input aria-label="Código hexadecimal" required pattern="#[0-9a-fA-F]{6}" value={brandColor} onChange={e=>setBrandColor(e.target.value)}/></div></label>
+                <div className="studio-swatches" aria-label="Colores sugeridos">{["#0b50c8","#087c78","#6d42c7","#b34354","#1d3958"].map(color=><button type="button" key={color} aria-label={"Elegir "+color} aria-pressed={color===brandColor.toLowerCase()} style={{background:color}} onClick={()=>setBrandColor(color)}>{color===brandColor.toLowerCase()&&<Check size={17}/>}</button>)}</div>
+                <button type="submit" className="admin-primary-button" disabled={brandBusy}><CheckCircle2 size={17}/> {brandBusy?"Procesando…":"Guardar cambios"}</button>
+              </form>
+            </section>
+            <section className="admin-panel-card portal-preview-card">
+              <div className="studio-heading"><span><LayoutDashboard size={22}/></span><div><h2>Vista previa del alumno</h2><p>Se actualiza mientras editas.</p></div></div>
+              <div className="portal-preview studio-preview" style={{"--preview-brand":/^#[0-9a-f]{6}$/i.test(brandColor)?brandColor:"#0b50c8"} as React.CSSProperties}>
+                <div className="preview-header"><span>{logoPreview||logoUrl?<img src={logoPreview||logoUrl} alt=""/>:<Activity size={18}/>}</span><strong>{academyName||"Tu academia"}</strong></div>
+                <div className="preview-welcome"><h3>Hola, Mateo</h3><p>Tu agenda y competencias.</p></div>
+                <div className="preview-class"><span>PRÓXIMA CLASE</span><strong>Control de saques y topspin</strong><small>18:00 · Ejemplo de clase</small><div className="preview-cta">Sí, asistiré</div></div>
+                <div className="preview-tiles"><div><GraduationCap size={20}/> Mis cursos</div><div><Trophy size={20}/> Rankings</div></div>
+              </div>
+            </section>
+          </div>
         </> : <>
           <div className="admin-page-heading"><div><h1>{section}</h1><p>{sectionDescription(section)}</p></div>{actionLabel[section] && <button className="admin-primary-button" onClick={() => openCreate(section)}><Plus size={17} />{actionLabel[section]}</button>}</div>
           {section === "Rankings" && <StandingsTable rows={opsReady?academyTable(persistedEvents):undefined} error={!!opsError}/>}
@@ -563,10 +591,12 @@ export default function AdminPanel({adminName="Administrador"}:{adminName?:strin
           {(() => { const course = courses.find((item) => item.id === classCourseId); const teachers = course?.teachers || []; const dates = course ? getCourseAvailableDates(course) : []; const availableDate = dates.includes(classDate) ? classDate : ""; const slots = course && availableDate ? getCourseSlotsForDate(course, availableDate) : []; const activeSlot = slots.includes(classTime) ? classTime : slots[0] || ""; return <><div className="admin-form-grid"><label className="admin-form-label">Profesor asociado<select required value={classTeacher} onChange={(e) => setClassTeacher(e.target.value)}>{teachers.map((teacher) => <option key={teacher}>{teacher}</option>)}</select></label><label className="admin-form-label">Fecha disponible<select required value={availableDate} onChange={(e) => { setClassDate(e.target.value); const nextSlots = course ? getCourseSlotsForDate(course, e.target.value) : []; setClassTime(nextSlots[0] || ""); }}><option value="">Selecciona una fecha programada</option>{dates.map((date) => <option key={date} value={date}>{formatLongDate(date)}</option>)}</select></label></div><label className="admin-form-label">Horario disponible<select required disabled={!availableDate} value={activeSlot} onChange={(e) => setClassTime(e.target.value)}>{slots.map((slot) => <option key={slot}>{slot}</option>)}</select></label>{course && !dates.length && <p className="class-schedule-empty">Este curso no tiene fechas futuras disponibles dentro de su vigencia.</p>}<div className="course-assignment-note"><Users size={16} /><span>Participantes vinculados al curso</span><strong>{course?.students.length || 0} alumnos</strong></div><p className="admin-form-hint">Solo puedes elegir fechas y horarios ya configurados en el curso.</p></>; })()}
         </>}
         {section === "Rankings" && <>
+          <div className="form-section-label"><CalendarDays size={15}/> Datos del evento</div>
           <label className="admin-form-label">Nombre del ranking<input autoFocus required value={formTitle} onChange={(e) => setFormTitle(e.target.value)} placeholder="Ej. Torneo Relámpago Apertura" /></label>
           <div className="admin-form-grid"><label className="admin-form-label">Fecha<input type="date" required min={new Date().toLocaleDateString("sv-SE",{timeZone:"America/Lima"})} value={rankingDate} onChange={(e) => setRankingDate(e.target.value)} /></label><label className="admin-form-label">Hora<select value={rankingTime} onChange={(e) => setRankingTime(e.target.value)}>{["8:00 AM", "10:00 AM", "12:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "6:00 PM", "7:00 PM"].map((time) => <option key={time}>{time}</option>)}</select></label></div>
           <label className="admin-form-label">Lugar<input required value={rankingVenue} onChange={(e) => setRankingVenue(e.target.value)} placeholder="Dirección o sede del torneo" /></label>
-          <div className="admin-form-grid"><label className="admin-form-label">Precio para alumnos<div className="admin-money-input"><span>S/.</span><input type="number" min="0" step="0.50" required value={rankingStudentPrice} onChange={(e) => setRankingStudentPrice(e.target.value)} placeholder="25.00" /></div></label><label className="admin-form-label">Precio para externos<div className="admin-money-input"><span>S/.</span><input type="number" min="0" step="0.50" required value={rankingPublicPrice} onChange={(e) => setRankingPublicPrice(e.target.value)} placeholder="40.00" /></div></label></div>
+          <div className="form-section-label"><CreditCard size={15}/> Inscripciones y cupos</div>
+          <div className="admin-form-grid"><label className="admin-form-label">Precio para alumnos<div className="admin-money-input"><span>S/.</span><input type="number" min="0" step="0.01" required value={rankingStudentPrice} onChange={(e) => setRankingStudentPrice(e.target.value)} placeholder="25.00" /></div></label><label className="admin-form-label">Precio para externos<div className="admin-money-input"><span>S/.</span><input type="number" min="0" step="0.01" required value={rankingPublicPrice} onChange={(e) => setRankingPublicPrice(e.target.value)} placeholder="40.00" /></div></label></div>
           <label className="admin-form-label">Aforo máximo<input type="number" min="2" max="200" required value={rankingCapacity} onChange={(e) => setRankingCapacity(e.target.value)} /></label>
           <div className="ranking-link-preview"><Link2 size={16} /><span>Al guardar se generará un enlace público de inscripción.</span></div>
         </>}

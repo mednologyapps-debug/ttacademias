@@ -1,6 +1,6 @@
 import type {Contract,Course} from "./course-finance";
 
-export type Lesson={id:string;projectedId?:string;courseId:string;title:string;startsAt:string;teacher?:string;status?:string};
+export type Lesson={id:string;projectedId?:string;courseId:string;title:string;startsAt:string;teacher?:string|null;status?:string};
 export type AttendanceMark={lessonId:string;courseId:string;teacher:string;state:"taught"|"missed"|"pending";startsAt:string};
 export type Income={id:string;courseId:string|null;student:string;concept:string;cents:number;date:string;source:string;reference?:string|null};
 export type LedgerFeed={lessons:Lesson[];income:Income[]};
@@ -41,7 +41,7 @@ export function courseLessons(course:Course, official:Lesson[], named:Lesson[]) 
   return [...byTime.values()].filter(s=>s.status!=="cancelled").sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt));
 }
 export function teacherPay(course:Course,name:string,contract:Contract|undefined,lessons:Lesson[],marks:AttendanceMark[],now=Date.now()) {
-  const assigned=lessons.filter(s=>!s.teacher || s.teacher===name || contract?.role==="De apoyo");
+  const assigned=lessons.filter(s=>s.teacher!==null && (!s.teacher || s.teacher===name || contract?.role==="De apoyo"));
   const amount=contract?.cents||0;
   const entries=assigned.map((s,i)=>{
     const mark=marks.find(m=>m.teacher===name && m.courseId===course.id && m.lessonId===s.id);
@@ -60,4 +60,31 @@ export function uniqueIncome(items:Income[]) {
     if(seen.has(key))return false;
     seen.add(key);return true;
   });
+}
+
+type WeeklySchedule = Pick<Course, "starts" | "ends" | "slots">;
+
+export function schedulesOverlap(a: WeeklySchedule, b: WeeklySchedule) {
+  const start = Date.parse((a.starts > b.starts ? a.starts : b.starts) + "T00:00:00Z");
+  const end = Date.parse((a.ends < b.ends ? a.ends : b.ends) + "T00:00:00Z");
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return false;
+  return a.slots.some(slot => {
+    const weekday = days.indexOf(slot.slice(0, 3));
+    const offset = (weekday - new Date(start).getUTCDay() + 7) % 7;
+    if (weekday < 0 || start + offset * 86400000 > end) return false;
+    const minutes = (value: string) => {
+      const time = slotTime(value);
+      return time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
+    };
+    return b.slots.some(other => other.startsWith(days[weekday]) && Math.abs(minutes(slot) - minutes(other)) < 120);
+  });
+}
+
+export function teacherConflict(courses: Course[], draft: WeeklySchedule & {id: string}, teacher: string) {
+  return courses.find(c => c.id !== draft.id && c.teachers.includes(teacher) && schedulesOverlap(c, draft));
+}
+
+export function classWindows(startsAt: string | Date, now = Date.now()) {
+  const remaining = new Date(startsAt).getTime() - now;
+  return {accept: remaining > 0 && remaining <= 24 * 3600000, reschedule: remaining >= 10 * 3600000};
 }

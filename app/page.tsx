@@ -1,3 +1,4 @@
+import {localBrandEnabled,getLocalBrand} from "@/lib/local-brand";
 import {offers} from "@/lib/enrollment";
 import { redirect } from "next/navigation";
 import AcademyLanding from "./academy-landing";
@@ -27,6 +28,11 @@ export default async function PortalHome() {
       }
     }
   } catch { /* Local preview can run before database configuration. */ }
+  if(localBrandEnabled()) {
+    const {value}=await getLocalBrand();
+    academy={id:"local-enrollment-demo",slug:"demo",name:value.name,logoUrl:value.logoUrl,primaryColor:value.primaryColor};
+    canEnroll=(await offers(academy.id,true)).length>0;
+  }
   if (!academy && process.env.NODE_ENV !== "production") academy = { id: "preview", name: "Lawntennis Club", slug: "lawntennis", logoUrl: null, primaryColor: "#0b50c8" };
   return <AcademyLanding academyName={academy?.name || "TT Academias"} logoUrl={academy?.logoUrl || null} primaryColor={academy?.primaryColor || "#0b50c8"} canEnroll={canEnroll || (!process.env.DATABASE_URL && process.env.NODE_ENV==="development")} teachers={teachers}/>;
 }

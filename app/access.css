@@ -1,0 +1,26 @@
+.access-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:20px;align-items:start;}
+.access-panel {display:grid;gap:16px;min-width:0;}
+.access-panel :is(h2,h3,p) {margin:0;overflow-wrap:anywhere;}
+.access-panel h2 {font-size:1.14rem;}
+.access-panel h3 {font-size:1.15rem;}
+.access-panel p,.access-card p {color:#53667d;line-height:1.5;}
+.access-camera {display:grid;place-items:center;position:relative;min-height:200px;aspect-ratio:16/10;border-radius:18px;background:radial-gradient(ellipse at 80% 0%,var(--brand),#142640 85%);color:white;overflow:hidden;}
+.access-camera video {display:none;width:100%;height:100%;position:absolute;object-fit:contain;background:#142640;}
+.access-camera[data-camera=on] video {display:block;}
+.access-camera>div {display:grid;justify-items:center;gap:12px;font-weight:650;}
+.access-actions,.access-result,.access-periods li {display:flex;flex-wrap:wrap;align-items:center;gap:12px;}
+.access-actions :is(button,label) {min-height:44px;}
+.access-upload {position:relative;cursor:pointer;}
+.access-upload:focus-within {outline:2px solid var(--brand);outline-offset:3px;}
+.access-upload input {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;}
+.access-result,.access-periods li {justify-content:space-between;}
+.access-periods {margin:0;padding:0;list-style:none;}
+.access-periods li {padding:13px 0;border-top:1px solid #d5e0ef;}
+.access-periods small {display:block;margin-top:4px;color:#53667d;}
+.access-badge {font-size:.8rem;font-weight:750;padding:6px 10px;border-radius:9px;background:#e7eefb;color:#28497b;}
+.access-badge[data-status=Vigente] {background:#daf4e7;color:#126947;}
+.access-badge[data-status=Vencida],.access-badge[data-status="Cuenta inactiva"] {background:#fae5e7;color:#8d2d3a;}
+.access-panel .access-error {color:#922c3a;}
+.access-card img {display:block;max-width:100%;height:auto;margin:14px 0;border:1px solid #d8e2ef;border-radius:12px;}
+.access-card img[hidden] {display:none;}
+.access-card a {display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--action,#194d8e);font-weight:700;}

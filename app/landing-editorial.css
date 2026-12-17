@@ -117,3 +117,32 @@
 @supports (color: oklch(from white l c h)) {
   .academy-landing-v2 { --club-accent: oklch(from var(--brand) min(l, .52) c h); }
 }
+
+.academy-landing-v2 {background:radial-gradient(ellipse at 90% 20%,color-mix(in srgb,var(--brand) 8%,transparent),transparent 40%),#f7f9fd;}
+.academy-landing-v2 .club-header {background:#ffffffdc;backdrop-filter:blur(20px) saturate(145%);box-shadow:0 4px 20px #19345d0c;}
+.academy-landing-v2 .club-action {border-radius:12px;box-shadow:inset 0 1px 0 #ffffff55,0 3px 0 #11254435,0 10px 20px -12px #123f7966;}
+.academy-landing-v2 .club-hero {background-color:#102849;}
+.club-training-preview {position:relative;min-height:220px;aspect-ratio:1.7;border-radius:23px;background:radial-gradient(ellipse at 72% 20%,#477ba9,#102845);box-shadow:0 4px 0 #c8d7e7,0 24px 48px -18px #13295660;}
+.club-training-preview img {height:100%;aspect-ratio:unset;}
+.club-training-preview img[hidden] {display:none;}
+.club-training-note {position:absolute;left:15px;bottom:15px;max-width:calc(100% - 30px);display:grid;gap:5px;padding:14px 18px;border:1px solid #ffffffba;border-radius:14px;background:#f5f9ffdf;backdrop-filter:blur(16px);box-shadow:0 3px 0 #d9e5f39c,0 16px 30px #0a1c4560;}
+.club-training-note span {font-size:.8rem;color:#415976;}
+.club-practice {background:radial-gradient(ellipse at 70% 0%,color-mix(in srgb,var(--brand) 28%,#0b1d36),transparent 66%),#0c1c35;}
+.club-benefit-grid article {background:radial-gradient(ellipse at 50% 0%,#b8d9ff22,transparent 72%),linear-gradient(150deg,#ffffff13,#ffffff06);border-color:#cce1ff38;box-shadow:inset 0 1px 0 #ffffff30,0 4px 0 #020b1b75,0 19px 30px -20px #0009;}
+.club-roster figure {box-shadow:0 4px 0 #cfdaea,0 16px 36px -12px #152b5155;border:1px solid white;}
+.academy-landing-v2 .landing-ranking-v2 {
+  width:min(calc(100% - 2 * var(--club-gutter)),var(--club-measure));margin:clamp(32px,5vw,70px) auto;isolation:isolate;
+  gap:clamp(22px,4vw,56px);border:1px solid #6b8cb64a;border-radius:28px;
+  background:radial-gradient(ellipse at 14% 90%,#5495d733,transparent 50%),radial-gradient(ellipse at 80% 10%,color-mix(in srgb,var(--brand) 35%,#173452),transparent 65%),linear-gradient(135deg,#091c33,#143a63);
+  box-shadow:inset 0 1px 0 #ffffff35,0 5px 0 #19345125,0 26px 50px -22px #142b5766;
+}
+.club-ranking-ball {position:absolute;z-index:-1;width:clamp(130px,25vw,300px);aspect-ratio:1;top:-22%;right:37%;border-radius:50%;background:radial-gradient(circle at 27% 24%,#deeffb78,#6c9bdc35 40%,#1c447708 72%);box-shadow:inset 2px 2px 2px #ffffff34,0 22px 55px #00132740;}
+.academy-landing-v2 .ranking-v2-card {position:relative;min-width:0;padding:clamp(20px,3vw,32px);background:linear-gradient(140deg,#fffffff7,#edf6fff0);border:1px solid #ffffffdc;border-radius:22px;box-shadow:inset 0 2px 0 white,0 4px 0 #b4cae39c,0 20px 42px -10px #03132677;backdrop-filter:blur(16px);}
+.academy-landing-v2 .ranking-v2-card h3 {overflow-wrap:anywhere;}
+.academy-landing-v2 .ranking-prices-v2>div {background:linear-gradient(135deg,#fff,#eaf2fe);box-shadow:0 2px 0 #d6e2ee;}
+.academy-landing-v2 .ranking-v2-primary {min-height:44px;border-radius:12px;background:var(--club-accent);box-shadow:0 3px 0 #16365c55,0 9px 18px -8px #0b3e87aa;}
+.club-capacity {display:grid;gap:6px;flex:1;min-width:100px;font-size:.8rem;color:#435c7c;}
+.club-capacity progress {height:7px;width:100%;accent-color:var(--club-accent);}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.club-benefit-grid article,.academy-landing-v2 .ranking-v2-card {transition:transform .22s ease;}.club-benefit-grid article:hover,.academy-landing-v2 .ranking-v2-card:hover{transform:translateY(-4px);}}
+@media(max-width:800px){.academy-landing-v2 .landing-ranking-v2{grid-template-columns:minmax(0,1fr);padding:clamp(20px,5vw,40px);}.academy-landing-v2 .ranking-card-footer-v2{flex-wrap:wrap;}}
+@media(prefers-reduced-motion:reduce){.club-hero .hero-v2-copy,.club-hero .hero-v2-copy h1{animation:none!important;}.club-hero{transition:none!important;}}

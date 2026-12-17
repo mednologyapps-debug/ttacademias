@@ -13,6 +13,7 @@ export default function LoginForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true); setMessage("");
     const form = new FormData(event.currentTarget);
     try {
@@ -45,7 +46,7 @@ export default function LoginForm() {
           <div className="input-wrap"><Mail size={18} /><input id="username" name="username" type="text" placeholder="Usuario o correo" autoComplete="username" required /></div>
 
           <div className="password-label"><label htmlFor="password">Contraseña</label><Link href="/recuperar-clave" className="forgot-link">¿Olvidaste tu contraseña?</Link></div>
-          <div className="input-wrap"><LockKeyhole size={18} /><input id="password" name="password" type={showPassword ? "text" : "password"} placeholder="Ingresa tu contraseña" autoComplete="current-password" required minLength={4} /><button className="reveal-button" type="button" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+          <div className="input-wrap"><LockKeyhole size={18} /><input id="password" name="password" type={showPassword ? "text" : "password"} placeholder="Ingresa tu contraseña" autoComplete="current-password" required /><button className="reveal-button" type="button" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
 
           <label className="remember-option"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /><span className="custom-check" />Recordarme en este dispositivo</label>
           <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? "Ingresando…" : "Ingresar a mi cuenta"} {!busy && <ArrowRight size={17} />}</button>
@@ -54,8 +55,6 @@ export default function LoginForm() {
 
         {process.env.NODE_ENV !== "production" && <div className="local-demo-accounts"><strong>Cuentas de prueba local</strong><span>Admin: <b>testadmin</b> / <b>test</b></span><span>Profesor: <b>testteacher</b> / <b>test</b></span><span>Estudiante: <b>testuser</b> / <b>test</b></span></div>}
 
-        <div className="login-divider"><span /> <small>O CONTINÚA CON</small> <span /></div>
-        <button className="google-button" type="button" onClick={() => setMessage("El acceso con Google requiere configurar las credenciales OAuth de producción.")}><span className="google-g">G</span>Continuar con Google</button>
         <p className="login-help">¿Primera vez aquí? <Link href="/registro/cuenta">Crear cuenta</Link></p>
       </div>
       <p className="login-copyright">© 2026 TT Academias <span>·</span> Hecho para seguir mejorando</p>

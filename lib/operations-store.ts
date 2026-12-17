@@ -1,3 +1,4 @@
+import {teacherConflict} from "./teaching-ledger";
 import {projectCourses} from "./course-projection";
 import {mkdir,readFile,rename,writeFile} from "node:fs/promises";
 import {randomUUID} from "node:crypto";
@@ -16,8 +17,11 @@ async function demoRead():Promise<Records> {
   catch(e) { if((e as NodeJS.ErrnoException).code==="ENOENT") return {}; throw e; }
 }
 export async function records(academy:string,tournamentsOnly=false):Promise<Records> {
-  if(demo(academy)) return demoRead();
-  const [rows]=await getDb().execute<RowDataPacket[]>("SELECT record_key,revision,CAST(payload AS CHAR CHARACTER SET utf8mb4) AS payload FROM academy_operations WHERE academy_id=?"+(tournamentsOnly?" AND record_key LIKE 'event:%'":" AND record_key<>'brand:logo' AND record_key NOT LIKE 'inquiry:%'"),[academy]);
+  if(demo(academy)) {
+    const data=await demoRead();
+    return Object.fromEntries(Object.entries(data).filter(([key])=>tournamentsOnly?key.startsWith("event:"):key!=="brand:local" && !key.startsWith("access:")));
+  }
+  const [rows]=await getDb().execute<RowDataPacket[]>("SELECT record_key,revision,CAST(payload AS CHAR CHARACTER SET utf8mb4) AS payload FROM academy_operations WHERE academy_id=?"+(tournamentsOnly?" AND record_key LIKE 'event:%'":" AND record_key<>'brand:logo' AND record_key NOT LIKE 'inquiry:%' AND record_key NOT LIKE 'access:%'"),[academy]);
   return Object.fromEntries(rows.map(r=>[r.record_key,{revision:r.revision,value:typeof r.payload==="string"?JSON.parse(r.payload):r.payload}]));
 }
 export async function record(academy:string,key:string):Promise<RecordState<unknown>|undefined> {
@@ -82,7 +86,18 @@ export async function saveRecord(academy:string,key:string,expected:number,value
 
 
 export async function saveFinance(academy:string,expected:number,data:Finance,password?:string) {
-  if(demo(academy))return saveRecord(academy,"finance",expected,data);
+  function checkAssignments(previous?: Finance) {
+    for (const course of data.courses) {
+      const old = previous?.courses.find(c => c.id === course.id);
+      if (old && old.starts === course.starts && old.ends === course.ends &&
+          JSON.stringify(old.slots) === JSON.stringify(course.slots) && JSON.stringify(old.teachers) === JSON.stringify(course.teachers)) continue;
+      for (const teacher of course.teachers) {
+        const conflict = teacherConflict(data.courses, course, teacher);
+        if (conflict) throw new EnrollmentError(teacher + " ya tiene horario asignado en " + conflict.name + ".", 409);
+      }
+    }
+  }
+  if(demo(academy)){checkAssignments((await record(academy,"finance"))?.value as Finance | undefined);return saveRecord(academy,"finance",expected,data);}
   const db=await getDb().getConnection();
   try{
     await db.beginTransaction();
@@ -91,7 +106,9 @@ export async function saveFinance(academy:string,expected:number,data:Finance,pa
     const [rows]=await db.execute<RowDataPacket[]>("SELECT revision,CAST(payload AS CHAR CHARACTER SET utf8mb4) AS payload FROM academy_operations WHERE academy_id=? AND record_key='finance' FOR UPDATE",[academy]);
     if((rows[0]?.revision||0)!==expected)throw conflict();
     const raw=rows[0]?.payload;
-    await projectCourses(db,academy,data,typeof raw==="string"?JSON.parse(raw):raw,password);
+    const previous = typeof raw==="string" ? JSON.parse(raw) : raw;
+    checkAssignments(previous);
+    await projectCourses(db,academy,data,previous,password);
     await db.execute("INSERT INTO academy_operations (academy_id,record_key,revision,payload) VALUES (?,'finance',?,?) ON DUPLICATE KEY UPDATE revision=VALUES(revision),payload=VALUES(payload)",[academy,expected+1,JSON.stringify(data)]);
     await db.commit();
     return {revision:expected+1,value:data};

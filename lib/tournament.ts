@@ -1,4 +1,4 @@
-export type Player = { id:string; name:string; dni?:string; paid:boolean; receipt?:{cents:number;date:string}; group?:number; weight:number; kind:"Alumno"|"Externo" };
+export type Player = { id:string; name:string; dni?:string; paid:boolean; checkout?: {reference:string; mode:"demo"|"free"; cents:number}; receipt?:{cents:number;date:string}; group?:number; weight:number; kind:"Alumno"|"Externo" };
 export type EventInfo = { id:string; title:string; date:string; time:string; venue:string; capacity:number; studentPrice:number; publicPrice:number; participants:Player[] };
 export type SetScore = [number,number];
 export type Game = { id:string; a:string|null; b:string|null; sets:SetScore[] };
@@ -77,7 +77,7 @@ export function transition(current:Tournament|null, action:Move):Tournament {
     const participants=e.participants.map(p=>{
       const previous=prior.get(p.id);
       requireThat(!previous?.paid || p.paid,"El pago de este participante ya fue confirmado.");
-      const receipt=previous?.receipt || (p.paid?{date:new Date().toLocaleDateString("sv-SE",{timeZone:"America/Lima"}),cents:Math.round((p.kind==="Alumno"?e.studentPrice:e.publicPrice)*100)}:undefined);
+      const receipt=previous?.receipt || (p.paid && !p.checkout?{date:new Date().toLocaleDateString("sv-SE",{timeZone:"America/Lima"}),cents:Math.round((p.kind==="Alumno"?e.studentPrice:e.publicPrice)*100)}:undefined);
       return {...p,receipt};
     });
     requireThat(!current?.event.participants.some(p=>p.paid && !ids.includes(p.id)),"Hay participantes con pago confirmado.");

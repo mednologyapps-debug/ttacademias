@@ -49,8 +49,6 @@ export default function RegistrationForm({ embedded = false }: { embedded?: bool
         <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? "Creando cuenta…" : "Crear cuenta"} {!busy && !embedded && <ArrowRight size={17} />}</button>
         {message && <p className="login-message" role="status">{message}</p>}
       </form>
-      <div className="login-divider"><span /><small>O REGÍSTRATE CON</small><span /></div>
-      <button className="google-button" type="button" onClick={() => setMessage("El registro con Google se activará al configurar la autenticación de la academia.")}><span className="google-g">G</span>Crear cuenta con Google</button>
       <p className="login-help">¿Ya tienes una cuenta? <Link href="/login">Inicia sesión</Link></p>
     </section>
   </Page>;

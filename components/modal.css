@@ -39,3 +39,8 @@ dialog.public-form-dialog.enroll { width:min(480px, 100%); }
 .public-form-dialog .ranking-public-primary:disabled { background:#b3bfd1; }
 .public-form-dialog .ranking-public-form label, .public-enrollment .login-form label { font-size:.875rem; }
 .public-form-dialog .ranking-public-form input, .public-enrollment .input-wrap input { font-size:1rem; }
+
+dialog.public-form-dialog {border:1px solid white;border-radius:22px;background:linear-gradient(145deg,#fff,#f1f6fd);box-shadow:0 3px 0 #c8d6e4,0 28px 80px #0b24475c;}
+dialog.public-form-dialog::backdrop {background:#0b234b72;backdrop-filter:blur(10px) saturate(125%);}
+.public-form-dialog .ranking-public-form-wrap,.public-form-dialog .public-enrollment {background:radial-gradient(ellipse at 100% 0%,var(--brand-soft),transparent 50%),linear-gradient(145deg,#fff,#f1f6fd);}
+.public-form-dialog :is(.ranking-public-form input,.input-wrap) {border-radius:12px;border-color:#ccd9eb;box-shadow:inset 0 2px 4px #13345908;}
